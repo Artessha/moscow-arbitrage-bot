@@ -1,1 +1,59 @@
-# Verified official-source candidates\n\nResearch snapshot: 2026-12-11. These are source candidates, not live adapters. No quote is eligible for the scanner until parsing, branch identity, direction mapping, and timestamp behavior have been tested against the live page.\n\n## 1. Transstroybank — Moscow cash exchange offices\n\n- Official city listing: https://transstroybank.ru/chastnym-klientam/currency-exchange/moskva/\n- Official branch page example: https://transstroybank.ru/chastnym-klientam/currency-exchange/moskva/do-mini-ofis-belorusskaya/\n- Evidence observed: the official Moscow directory lists individual offices with addresses, phone, working hours and USD values. The directory response does not expose a reliable per-office quote update timestamp.\n- Direction mapping: "Продать" is the customer selling USD to the bank, so it is bank_buys. "Купить" is the customer buying USD from the bank, so it is bank_sells.\n- Fees: official pages state that additional fees may apply and describe fees by banknote type and denomination. The adapter must calculate fees for the actual banknote mix; otherwise mark the fee unknown.\n- Availability: pages instruct customers to confirm the required amount in advance. Do not mark USD available based only on a displayed rate.\n- TTL: initial target 5 minutes; capture displayed update time separately from retrieval time.\n- Branch mapping: use the bank's canonical office slug/URL as source key and map it to an internal cash_desk ID through reviewed mapping.\n\n## 2. Norvik Bank — Moscow office-specific currency page\n\n- Official USD page: https://norvikbank.ru/retail/currency/usd/\n- Official currency landing page: https://norvikbank.ru/retail/currency/\n- Evidence observed: the page lists individual Moscow offices, addresses, working hours, branch-specific USD rate tables, update timestamps, and cash-availability statements. A phone number is provided for checking/reserving currency.\n- Direction mapping: "Банк покупает" = bank buys USD from customer = our SELL leg = `bank_buys`. "Банк продает" = bank sells USD to customer = our BUY leg = `bank_sells`.\n- Availability: normalize only an explicit office-level availability statement. Published availability is not phone confirmation.\n- TTL: initial target 5 minutes; capture displayed update timestamp separately.\n- Branch mapping: use a stable office identifier from the page/link where possible. Otherwise use exact address + office name and require manual review.\n\n## Adapter acceptance checklist\n\n1. Fetch only the official HTTPS source; record HTTP status, retrieval time, source URL, and adapter version.\n2. Parse every office independently. Missing rates are errors, never zero rates.\n3. Preserve source labels and map them using the direction rules above.\n4. Verify exact branch identity before emitting a quote.\n5. Keep source update time separate from retrieval time.\n6. Never infer availability from a displayed rate.\n7. Parse fees and denomination conditions; otherwise set `flatFeeKnown=false`.\n8. Reject unexpected page structure, duplicate office IDs, non-finite rates, and stale timestamps.\n9. Keep per-branch errors in ProviderResult.errors without discarding successful branches.\n10. Add fixture-based parser tests using saved, sanitized HTML before enabling scheduled collection.\n\n## Not yet verified\n\n- Whether either site exposes a stable public JSON endpoint.\n- Whether dynamic content requires a browser renderer.\n- Whether rates are in server HTML or loaded after hydration.\n- Whether published availability is fresh enough for a 600,000 RUB operation.\n- Whether all displayed office rates apply to the user's banknote series and transaction size.\n\nUntil these questions are tested, these institutions are source candidates only, not active automated providers.\n\n## Adapter implementation notes — 2026-12-11\n\nThree server-side adapters are implemented against live official HTML:\n- Transstroybank: exact office ID from data-office-id, USD row values, branch address, shared phone and hours. The source labels “Продать” / “Купить” describe the customer's action, so “Продать” maps to bank_buys and “Купить” maps to bank_sells. No per-office source timestamp is exposed in the directory response; use retrieval time and 5-minute TTL.\n- Norvik: exact office ID from the USD office table, explicit bank-side data-rate-type values, branch update timestamp, address, hours and availability text. data-rate-type=buy maps to bank_buys; sell maps to bank_sells. “Больше 5 000 $” is a lower bound and is not sufficient to certify a 7,000+ USD operation.\n\nAll three providers emit branch-specific published quotes, not phone-confirmed quotes. Unknown commissions and unconfirmed cash status remain visible warnings and must be resolved before execution.\n\n- Vneshfinbank: official rates table exposes separate Moscow branch rows for Central, Ryazansky and Mitino. Table headings are bank-side purchase and sale, mapped to bank_buys and bank_sells respectively. Branch addresses are matched to a reviewed internal desk registry; unrecognized new addresses are emitted as errors, not guessed. Publication time and cash availability are not present in the table, so retrieval time and a 5-minute TTL are used.\n
+# Verified official-source candidates
+
+Research snapshot: 2026-12-11. The sources below are not interchangeable: only adapters that establish a branch-specific quote can feed route calculation.
+
+## 1. Transstroybank — Moscow cash exchange offices
+
+- Official city listing: https://www.transstroybank.ru/chastnym-klientam/currency-exchange/moskva/
+- Evidence: the official directory lists individual Moscow offices with stable office IDs, addresses, USD values, phone numbers and working hours.
+- Direction mapping: the labels describe the customer's action. "Продать" means the customer sells USD to the bank, so this is bank_buys. "Купить" means the customer buys USD from the bank, so this is bank_sells.
+- Timestamp: no reliable per-office publication timestamp is exposed in the directory response. The adapter records retrieval time and expires quotes after five minutes.
+- Fees: official pages describe fees by banknote type and denomination. The current adapter leaves fees unknown; no fee-free assumption is made.
+- Availability: the directory tells customers to confirm the required amount in advance. A posted rate does not mean cash is available.
+- Branch identity: use the bank's data-office-id, not a guessed address match.
+
+## 2. Norvik Bank — Moscow office-specific USD page
+
+- Official USD page: https://norvikbank.ru/retail/currency/usd/
+- Evidence: the page lists individual Moscow offices, addresses, working hours, USD rates, update timestamps and published availability text.
+- Direction mapping: "Банк покупает" is bank_buys; "Банк продаёт" is bank_sells.
+- Timestamp: parse the office table's data-updated-at value separately from retrieval time; five-minute quote TTL.
+- Availability: "больше 5 000 $" is only a lower bound. It does not prove that the full amount needed for a 600,000 RUB operation is available, so the adapter keeps availability unknown.
+- Branch identity: use the stable office ID from the USD office table.
+
+## 3. Vneshfinbank — Moscow branch rates table
+
+- Official rates page: https://www.vfbank.ru/rates/all/
+- Official contacts and hours: https://www.vfbank.ru/o-banke/kontakty/moskva/
+- Evidence: the official rates table exposes separate Moscow rows for Central, Ryazansky and Mitino, including address and USD purchase/sale values.
+- Direction mapping: the bank-side table headings "покупка" and "продажа" map to bank_buys and bank_sells.
+- Branch identity: match the exact official address to the reviewed internal branch registry. Unknown new addresses are reported as errors rather than guessed.
+- Timestamp and availability: the rates table does not expose a branch-level publication timestamp or cash quantity. The adapter uses retrieval time, a five-minute TTL and unknown availability.
+- Hours and phone: branch details are taken from the bank's official contacts page. Cash availability still requires a call.
+
+## Sources researched but not route-enabled
+
+- Expobank: official office selector indicates that rates can differ by office. A server-fetchable office-specific data path has not yet been verified, so it remains a candidate.
+- Kamkombank: official USD pages describe cash exchange and offices, but the currently verified page does not provide an office-bound quote table.
+- Akibank: the official page exposes city-level rates, not a verified rate for each cash desk.
+- Bank Kazani: official pages expose Moscow office information and general currency rates, but the retrieved official content does not bind USD rates to each Moscow cash desk.
+- Druzhba: the official site exposes a Moscow-level rate and branch contacts, but not a verified per-office USD quote.
+
+These sources may help discover branches, but city-level rates and aggregator quotes are not eligible for route calculation.
+
+## Adapter acceptance checklist
+
+1. Fetch only the official HTTPS source; record retrieval time and source URL.
+2. Parse every office independently. Missing rates are errors, never zero rates.
+3. Preserve source labels and map rate directions explicitly.
+4. Verify exact branch identity before emitting a quote.
+5. Keep source-published time separate from retrieval time.
+6. Never infer availability from a displayed rate.
+7. Keep fees unknown unless the exact applicable fee is disclosed.
+8. Reject unexpected page structure, duplicate office IDs and non-finite rates.
+9. Keep per-branch errors without discarding successful branches.
+10. Keep a short TTL when no publication timestamp is available.
+
+## Implemented adapter status
+
+Three server-side adapters are active: Transstroybank, Norvik Bank and Vneshfinbank. They emit branch-specific published quotes, not phone-confirmed quotes. Unknown commissions and unconfirmed cash status remain warnings and must be resolved before execution.
