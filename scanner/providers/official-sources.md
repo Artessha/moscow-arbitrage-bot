@@ -6,7 +6,7 @@ Research snapshot: 2026-12-11. These are source candidates, not live adapters. N
 
 - Official city listing: https://transstroybank.ru/chastnym-klientam/currency-exchange/moskva/
 - Official branch page example: https://transstroybank.ru/chastnym-klientam/currency-exchange/moskva/do-mini-ofis-belorusskaya/
-- Evidence observed: the bank lists individual Moscow offices; office pages expose address, phone, working hours, USD "Продать" and "Купить" values, and a displayed quote update time.
+- Evidence observed: the official Moscow directory lists individual offices with addresses, phone, working hours and USD values. The directory response does not expose a reliable per-office quote update timestamp.
 - Direction mapping: "Продать" = bank sells USD to customer = our BUY leg = `bank_sells`. "Купить" = bank buys USD from customer = our SELL leg = `bank_buys`.
 - Fees: official pages state that additional fees may apply and describe fees by banknote type and denomination. The adapter must calculate fees for the actual banknote mix; otherwise mark the fee unknown.
 - Availability: pages instruct customers to confirm the required amount in advance. Do not mark USD available based only on a displayed rate.
@@ -52,6 +52,6 @@ Two server-side adapters are implemented against live official HTML:
 - Transstroybank: exact office ID from data-office-id, USD row values, branch address, shared phone and hours. The source labels “Продать” / “Купить” describe the customer's action, so “Продать” maps to bank_buys and “Купить” maps to bank_sells. No per-office source timestamp is exposed in the directory response; use retrieval time and 5-minute TTL.
 - Norvik: exact office ID from the USD office table, explicit bank-side data-rate-type values, branch update timestamp, address, hours and availability text. data-rate-type=buy maps to bank_buys; sell maps to bank_sells. “Больше 5 000 $” is a lower bound and is not sufficient to certify a 7,000+ USD operation.
 
-Both providers emit branch-specific published quotes, not phone-confirmed quotes. Unknown commissions and unconfirmed cash status remain visible warnings and must be resolved before execution.
+All three providers emit branch-specific published quotes, not phone-confirmed quotes. Unknown commissions and unconfirmed cash status remain visible warnings and must be resolved before execution.
 
 - Vneshfinbank: official rates table exposes separate Moscow branch rows for Central, Ryazansky and Mitino. Table headings are bank-side purchase and sale, mapped to bank_buys and bank_sells respectively. Branch addresses are matched to a reviewed internal desk registry; unrecognized new addresses are emitted as errors, not guessed. Publication time and cash availability are not present in the table, so retrieval time and a 5-minute TTL are used.
