@@ -19,6 +19,10 @@ export function buildRoutes(
   if (!Number.isSafeInteger(config.capitalRub) || config.capitalRub < 1_000) {
     throw new Error("capitalRub must be a safe integer >= 1000");
   }
+  if (!Number.isFinite(config.flatFeeRub) || config.flatFeeRub < 0) {
+    throw new Error("flatFeeRub must be a finite non-negative number");
+  }
+
   const { accepted, rejected } = partitionQuotes(quotes, desks, config, now);
   const deskById = new Map(desks.map(d => [d.id, d]));
   const latest = new Map<string, NormalizedQuote>();
@@ -28,6 +32,7 @@ export function buildRoutes(
     if (!prev || Date.parse(q.retrievedAt) > Date.parse(prev.retrievedAt)) latest.set(key, q);
   }
 
+  // A physical cash exchange is modeled in whole USD banknotes, not fractional cents.
   const buys = [...latest.values()].filter(q => q.operation === "bank_sells");
   const sells = [...latest.values()].filter(q => q.operation === "bank_buys");
   const routes: RouteCandidate[] = [];
@@ -38,14 +43,22 @@ export function buildRoutes(
     const sellDesk = deskById.get(sellQuote.branchId)!;
     if (!config.allowedZones.includes(buyDesk.zone) || !config.allowedZones.includes(sellDesk.zone)) continue;
 
-    const usdAmount = Math.floor((config.capitalRub / buyQuote.rate) * 100) / 100;
+    const usdAmount = Math.floor(config.capitalRub / buyQuote.rate);
     if (usdAmount <= 0) continue;
     if (buyQuote.availableAmountUsd !== null && buyQuote.availableAmountUsd < usdAmount) continue;
     if (sellQuote.availableAmountUsd !== null && sellQuote.availableAmountUsd < usdAmount) continue;
 
     const grossReturnRub = Math.floor(usdAmount * sellQuote.rate * 100) / 100;
-    const feesRub = config.flatFeeRub + buyQuote.flatFeeRub + sellQuote.flatFeeRub +
-      usdAmount * (buyQuote.feePerUsd + sellQuote.feePerUsd);
+
+    // Known branch fees replace the planning allowance only when both legs explicitly
+    // disclose their flat fee. If either leg is unknown, retain one conservative
+    // route-level allowance (not one allowance per dollar or per bank).
+    const bothFlatFeesKnown = buyQuote.flatFeeKnown === true && sellQuote.flatFeeKnown === true;
+    const confirmedFlatFees = (buyQuote.flatFeeKnown ? buyQuote.flatFeeRub : 0) +
+      (sellQuote.flatFeeKnown ? sellQuote.flatFeeRub : 0);
+    const flatFeesRub = bothFlatFeesKnown ? confirmedFlatFees : config.flatFeeRub + confirmedFlatFees;
+    const perUsdFeesRub = usdAmount * (buyQuote.feePerUsd + sellQuote.feePerUsd);
+    const feesRub = flatFeesRub + perUsdFeesRub;
     const netProfitRub = Math.floor((grossReturnRub - config.capitalRub - feesRub) * 100) / 100;
     if (netProfitRub < config.minProfitRub) continue;
 
@@ -58,6 +71,9 @@ export function buildRoutes(
     if (!availabilityConfirmed) warnings.push("Наличие нужной суммы наличных не подтверждено.");
     if (buyQuote.sourcePublishedAt === null || sellQuote.sourcePublishedAt === null) {
       warnings.push("Один или оба источника не публикуют время обновления курса; указано время получения данных.");
+    }
+    if (!bothFlatFeesKnown) {
+      warnings.push("Как минимум одна комиссия не подтверждена; учтён общий резерв комиссии 200 ₽.");
     }
 
     routes.push({
