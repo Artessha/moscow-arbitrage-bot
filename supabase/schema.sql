@@ -42,3 +42,13 @@ alter table public.quotes enable row level security;
 alter table public.completed_deals enable row level security;
 -- В первой серверной версии доступ выполняется только через service role на backend.
 -- Не помещайте service role key в NEXT_PUBLIC_* переменные.
+
+-- Latest scanner snapshot: the API can serve routes without polling every bank
+-- on each user request. Keep one durable row; quote provenance remains in payload.
+create table if not exists public.scanner_snapshots (
+  id text primary key check (id = 'latest'),
+  payload jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.scanner_snapshots enable row level security;
+-- Backend access only through the Supabase service-role key.

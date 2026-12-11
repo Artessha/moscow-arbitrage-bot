@@ -1,0 +1,19 @@
+services:
+  arbitrage-bot:
+    build: .
+    container_name: moscow-arbitrage-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      SCANNER_REFRESH_INTERVAL_MS: ${SCANNER_REFRESH_INTERVAL_MS:-300000}
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/scanner/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s

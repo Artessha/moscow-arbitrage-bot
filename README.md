@@ -50,3 +50,15 @@ python bot.py
 - Географические зоны касс нужно подтвердить и заполнить в базе; `unknown` не участвует в фильтрации зон.
 - Автоматический сбор котировок пока не подключён к официальным банковским API/страницам. Пока источник не подключён, бот не должен показывать фиктивные связки.
 - Для production добавьте Telegram Mini App initData validation перед открытием персональных данных и изменением капитала.
+
+
+## Fast scanner runtime
+
+The scanner now separates bank polling from route delivery:
+- `GET /api/scanner/scan?capital=600000` serves cached official quotes and recalculates routes for the requested capital.
+- `POST /api/scanner/refresh` refreshes bank sources (protected by `SCANNER_REFRESH_SECRET`).
+- `GET /api/scanner/status` reports cache and provider status.
+- Supabase stores the latest snapshot when configured; without Supabase, cache is process-local.
+- See [scanner/DEPLOYMENT.md](scanner/DEPLOYMENT.md) for Docker/VPS setup and a five-minute cron schedule.
+
+The initial VPS profile is 2 vCPU / 4 GB RAM / 40 GB SSD. No GPU is required. Deployment remains manual and is not triggered by code changes.
