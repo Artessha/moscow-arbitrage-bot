@@ -60,6 +60,7 @@ export interface RouteCandidate {
   grossReturnRub: number;
   feesRub: number;
   netProfitRub: number;
+  profitTier: "3_5" | "5_8" | "8_plus";
   roiPct: number;
   confidence: "indicative" | "phone_confirmed" | "onsite_confirmed";
   availability: "confirmed" | "unconfirmed" | "insufficient";

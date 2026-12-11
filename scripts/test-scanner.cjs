@@ -30,7 +30,7 @@ const quote = (branchId, operation, rate) => ({
   flatFeeKnown: false, feePerUsd: 0, status: 'published',
 });
 const config = {
-  capitalRub: 600_000, flatFeeRub: 200, minProfitRub: 7_000,
+  capitalRub: 600_000, flatFeeRub: 200, minProfitRub: 3_000,
   maxQuoteAgeMs: 900_000, maxFutureSkewMs: 60_000,
   allowedZones: ['inside_ttk', 'ttk_to_mkad'],
 };
@@ -42,6 +42,7 @@ const valid = buildRoutes(desks, [
   quote('B', 'bank_sells', 84), quote('B', 'bank_buys', 83),
 ], config, now);
 assert.equal(valid.routes.length, 1);
+assert.equal(valid.candidates[0].profitTier, "5_8");
 assert.equal(valid.candidates[0].buyRate, 82);
 assert.equal(valid.candidates[0].sellRate, 83);
 assert.equal(valid.candidates[0].confidence, 'indicative');
@@ -58,14 +59,23 @@ const crossed = buildRoutes(desks, [
 assert.equal(crossed.candidates.length, 0);
 assert.ok(crossed.rejectedQuotes.some(x => x.reason === 'crossed_bank_spread_possible_rate_direction_error'));
 
+// Capital changes the USD amount and recalculates net profit and its tier.
+const largerCapital = buildRoutes(desks, [
+  quote('A', 'bank_sells', 82), quote('A', 'bank_buys', 81),
+  quote('B', 'bank_sells', 84), quote('B', 'bank_buys', 83),
+], { ...config, capitalRub: 700_000 }, now);
+assert.ok(largerCapital.candidates[0].netProfitRub > valid.candidates[0].netProfitRub);
+assert.equal(largerCapital.candidates[0].profitTier, "8_plus");
+assert.equal(largerCapital.candidates[0].capitalRub, 700_000);
+
 // Positive but sub-threshold routes remain available as diagnostics, not qualifying routes.
 const belowThreshold = buildRoutes(desks, [
   quote('A', 'bank_sells', 82), quote('A', 'bank_buys', 81),
-  quote('B', 'bank_sells', 84), quote('B', 'bank_buys', 82.5),
+  quote('B', 'bank_sells', 84), quote('B', 'bank_buys', 82.3),
 ], config, now);
 assert.equal(belowThreshold.routes.length, 0);
 assert.ok(belowThreshold.candidates.length > 0);
 assert.ok(belowThreshold.candidates[0].netProfitRub < config.minProfitRub);
 
 fs.rmSync(outputRoot, { recursive: true, force: true });
-console.log('Scanner tests passed: direction, phone-independent eligibility, crossed-spread guard, threshold diagnostics.');
+console.log('Scanner tests passed: direction, phone-independent eligibility, crossed-spread guard, capital-sensitive profit tiers, threshold diagnostics.');

@@ -4,7 +4,7 @@ import { partitionQuotes } from "./validate";
 export const DEFAULT_SCANNER_CONFIG: ScannerConfig = {
   capitalRub: 600_000,
   flatFeeRub: 200,
-  minProfitRub: 7_000,
+  minProfitRub: 3_000,
   maxQuoteAgeMs: 15 * 60_000,
   maxFutureSkewMs: 60_000,
   allowedZones: ["inside_ttk", "ttk_to_mkad"],
@@ -81,6 +81,7 @@ export function buildRoutes(
       buyDesk, sellDesk, buyQuote, sellQuote, capitalRub: config.capitalRub,
       usdAmount, buyRate: buyQuote.rate, sellRate: sellQuote.rate,
       grossReturnRub, feesRub, netProfitRub,
+      profitTier: netProfitRub < 5_000 ? "3_5" : netProfitRub < 8_000 ? "5_8" : "8_plus",
       roiPct: netProfitRub / config.capitalRub * 100,
       confidence: bothOnsite ? "onsite_confirmed" : bothPhone ? "phone_confirmed" : "indicative",
       availability: availabilityConfirmed ? "confirmed" :
