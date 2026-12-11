@@ -57,3 +57,12 @@ These sources may help discover branches, but city-level rates and aggregator qu
 ## Implemented adapter status
 
 Three server-side adapters are active: Transstroybank, Norvik Bank and Vneshfinbank. They emit branch-specific published quotes, not phone-confirmed quotes. Unknown commissions and unconfirmed cash status remain warnings and must be resolved before execution.
+
+
+## КАМКОМБАНК — подключён
+
+- Официальные курсы по кассам: https://backbron.kamkombank.ru/v1/currency/exchange
+- Официальный список касс, адресов, координат и графиков: https://backbron.kamkombank.ru/v1/order/address-list?currentHour=12&city=1
+- `buy` в JSON — покупка USD банком у клиента (`bank_buys`); `sell` — продажа USD банком клиенту (`bank_sells`).
+- Московские кассы фильтруются по `address_id`; неизвестные координаты не попадают в маршрутные зоны. Внутри ТТК включены только вручную проверенные адреса; остальные офисы с координатами размечаются как TTK-to-MKAD.
+- Остаток USD и время публикации не предоставляются. Котировки живут 5 минут, наличие и итоговые условия требуют подтверждения.

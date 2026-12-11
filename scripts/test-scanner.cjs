@@ -6,6 +6,7 @@ const ts = require('typescript');
 
 const sourceRoot = path.resolve(__dirname, '..', 'scanner');
 const outputRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'moscow-scanner-test-'));
+fs.mkdirSync(path.join(outputRoot, 'providers'), { recursive: true });
 for (const file of ['types.ts', 'validate.ts', 'engine.ts']) {
   const source = fs.readFileSync(path.join(sourceRoot, file), 'utf8');
   const compiled = ts.transpileModule(source, {
@@ -15,6 +16,15 @@ for (const file of ['types.ts', 'validate.ts', 'engine.ts']) {
 }
 
 const { buildRoutes } = require(path.join(outputRoot, 'engine.js'));
+
+for (const file of ['html-utils.ts', 'kamkombank.ts']) {
+  const source = fs.readFileSync(path.join(sourceRoot, 'providers', file), 'utf8');
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  fs.writeFileSync(path.join(outputRoot, 'providers', file.replace(/\.ts$/, '.js')), compiled);
+}
+const { parseKamkombankData } = require(path.join(outputRoot, 'providers', 'kamkombank.js'));
 const now = Date.now();
 const timestamp = new Date(now).toISOString();
 const desks = [
@@ -106,5 +116,30 @@ assert.equal(belowThreshold.routes.length, 0);
 assert.ok(belowThreshold.candidates.length > 0);
 assert.ok(belowThreshold.candidates[0].netProfitRub < config.minProfitRub);
 
+
+// KAMKOMBANK official API: buy is the bank buying USD from the customer;
+// sell is the bank selling USD to the customer. Branch IDs remain distinct.
+const kamRetrievedAt = new Date(now).toISOString();
+const kam = parseKamkombankData({
+  date: '11.12.2026',
+  result: [
+    { address_id: 10532, address: 'Москва, ул.Тверская, 6', currencies: [{ currency_name: 'Доллар США', buy: '82.70', sell: '82.99' }] },
+    { address_id: 10531, address: 'Москва, пр.Победы, 2', currencies: [{ currency_name: 'Доллар США', buy: '82.70', sell: '82.99' }] },
+    { address_id: 10562, address: 'Санкт-Петербург, Комендантский пр-кт, 21', currencies: [{ currency_name: 'Доллар США', buy: '82.70', sell: '82.99' }] },
+  ],
+}, [
+  { id: 10532, address_name: 'м. Тверская, ул. Тверская, д.6', city: 'Москва', lat: '55.761523', lon: '37.610727', schedules: [{ weekday: 'Понедельник', is_work_day: true, work_hours: { opening_hour: '09:00', closing_hour: '22:00' } }] },
+  { id: 10531, address_name: 'м. Парк Победы, пл. Победы, д.2', city: 'Москва', lat: '55.737689', lon: '37.521165', schedules: [{ weekday: 'Понедельник', is_work_day: true, work_hours: { opening_hour: '09:00', closing_hour: '22:00' } }] },
+], kamRetrievedAt);
+assert.equal(kam.desks.length, 2);
+assert.equal(kam.quotes.length, 4);
+assert.equal(kam.quotes.find(q => q.branchId === 'kamkom-10532' && q.operation === 'bank_buys').rate, 82.7);
+assert.equal(kam.quotes.find(q => q.branchId === 'kamkom-10532' && q.operation === 'bank_sells').rate, 82.99);
+assert.equal(kam.quotes[0].sourceType, 'official_api');
+assert.equal(kam.quotes[0].branchSpecific, true);
+assert.equal(kam.desks.find(d => d.id === 'kamkom-10532').zone, 'inside_ttk');
+assert.equal(kam.desks.find(d => d.id === 'kamkom-10531').zone, 'ttk_to_mkad');
+assert.match(kam.desks.find(d => d.id === 'kamkom-10532').openingHours, /Пн 09:00–22:00/);
+
 fs.rmSync(outputRoot, { recursive: true, force: true });
-console.log('Scanner tests passed: direction, phone-independent eligibility, informational cash availability, crossed-spread guard, capital-sensitive profit tiers, threshold diagnostics.');
+console.log('Scanner tests passed: direction, phone-independent eligibility, informational cash availability, crossed-spread guard, capital-sensitive profit tiers, threshold diagnostics, KAMKOMBANK API parsing and direction.');

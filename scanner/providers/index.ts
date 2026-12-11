@@ -1,5 +1,6 @@
 import type { CashDeskRecord, ProviderResult } from "../types";
 import { fetchNorvik } from "./norvik";
+import { fetchKamkombank } from "./kamkombank";
 import { fetchTransstroybank } from "./transstroybank";
 import { fetchVneshfinbank } from "./vneshfinbank";
 
@@ -8,9 +9,15 @@ export interface ScannerProviderResult extends ProviderResult {
 }
 
 export async function fetchAllOfficialProviders(): Promise<ScannerProviderResult[]> {
-  const providers = await Promise.allSettled([fetchTransstroybank(), fetchNorvik(), fetchVneshfinbank()]);
+  const tasks = [
+    { name: "Трансстройбанк", run: fetchTransstroybank },
+    { name: "Норвик Банк", run: fetchNorvik },
+    { name: "Внешфинбанк", run: fetchVneshfinbank },
+    { name: "КАМКОМБАНК", run: fetchKamkombank },
+  ];
+  const providers = await Promise.allSettled(tasks.map(task => task.run()));
   return providers.map((result, index) => {
-    const fallbackName = ["Трансстройбанк", "Норвик Банк", "Внешфинбанк"][index] ?? "Банк";
+    const fallbackName = tasks[index]?.name ?? "Банк";
     if (result.status === "fulfilled") return result.value;
     return {
       provider: fallbackName,
