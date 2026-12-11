@@ -18,7 +18,8 @@ Independent scanner subsystem for Moscow cash USD/RUB arbitrage. It is intention
 - Retrieval time and source-published update time are different fields.
 - A city-wide quote cannot be assigned to a branch without evidence.
 - Cash availability is unknown unless the source or a human confirmation explicitly states it.
-- A route is only a candidate until both cash desks are confirmed by phone or in person.
+- Phone confirmation is NOT a condition for displaying a route. Publish preliminary route calculations from fresh eligible quotes; the executor is responsible for calling both cash desks and checking rate, cash amount and fees before acting.
+- Phone/on-site confirmation may upgrade route confidence, but it must never gate route discovery or display.
 - Flat fees apply once per transaction; per-unit fees are separate.
 
 Provider-specific scrapers belong in `scanner/providers/`. Each adapter must document its official URL, parsing assumptions, branch mapping, timestamp semantics, TTL and known limitations.
