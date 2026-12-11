@@ -28,7 +28,7 @@ Large networks: Avangard, Fora-Bank, Alfa-Bank, PSB, Sovcombank, MTS Bank, VTB, 
 
 ## Verified official discoveries (2026-12-11)
 - Socium Bank: official USD rate table, one Moscow cash office, contact phone and cash-exchange hours verified; adapter active, cash quantity remains unknown and therefore does not suppress routes.
-- BBR Bank: official page exposes separate rates for three Moscow offices (Pokrovka, Central Office, Nakhimovsky); official home page states USD new-series notes are available in all offices. Parser/API binding still pending.
+- BBR Bank: official GraphQL API now queried per officeId for three Moscow cash offices; emits separate USD cash quotes. Bank states USD NexGen notes are available in all offices; exact cash amount and fees remain unknown, which does not suppress routes.
 - SDM Bank: official USD buy/sell rates and same-day reservation process found, but current published rate is not tied to a specific Moscow cash desk; keep city-only until branch linkage is established.
 
 ## Adapter rollout

@@ -17,7 +17,7 @@ for (const file of ['types.ts', 'validate.ts', 'engine.ts']) {
 
 const { buildRoutes } = require(path.join(outputRoot, 'engine.js'));
 
-for (const file of ['html-utils.ts', 'russian-ca.ts', 'kamkombank.ts', 'akibank.ts', 'expobank.ts', 'druzhba.ts', 'socium.ts']) {
+for (const file of ['html-utils.ts', 'russian-ca.ts', 'kamkombank.ts', 'akibank.ts', 'expobank.ts', 'druzhba.ts', 'socium.ts', 'bbr.ts']) {
   const source = fs.readFileSync(path.join(sourceRoot, 'providers', file), 'utf8');
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
@@ -29,6 +29,7 @@ const { parseAkibankHtml } = require(path.join(outputRoot, 'providers', 'akibank
 const { parseExpobankHtml } = require(path.join(outputRoot, 'providers', 'expobank.js'));
 const { parseDruzhbaHtml } = require(path.join(outputRoot, 'providers', 'druzhba.js'));
 const { parseSociumHtml } = require(path.join(outputRoot, 'providers', 'socium.js'));
+const { parseBbrData } = require(path.join(outputRoot, 'providers', 'bbr.js'));
 const now = Date.now();
 const timestamp = new Date(now).toISOString();
 const desks = [
@@ -225,5 +226,25 @@ assert.equal(socium.quotes[0].availability, 'unknown');
 assert.equal(socium.desks[0].phone, '+7 (495) 783-55-47');
 assert.match(socium.desks[0].openingHours, /09:30–17:45/);
 
+
+// BBR Bank: the official API provides a separate cash USD query per Moscow officeId.
+const bbr = parseBbrData(
+  [
+    { id: 2, name: 'Дополнительный офис «Покровка»', address: 'г. Москва, Покровский бульвар, д. 4/17с1' },
+    { id: 5, name: 'Центральный офис', address: 'г. Москва, пер. 1-й Николощеповский, д. 6с1' },
+    { id: 37, name: 'Дополнительный офис «Нахимовский проспект»', address: 'г. Москва, ул. Одесская, д. 2' },
+  ],
+  [2, 5, 37].map(officeId => ({ officeId, actualAt: '2026-12-11 17:43:00', rates: [{ id: 22907, rateType: 'CASH_EXCHANGE', fromCurrency: { code: 'USD' }, toCurrency: { code: 'RUB' }, buyRate: 83.3, sellRate: 84.7, lot: 1 }] })),
+  kamRetrievedAt,
+);
+assert.equal(bbr.desks.length, 3);
+assert.equal(bbr.quotes.length, 6);
+assert.equal(bbr.quotes.find(q => q.branchId === 'bbr-2' && q.operation === 'bank_buys').rate, 83.3);
+assert.equal(bbr.quotes.find(q => q.branchId === 'bbr-2' && q.operation === 'bank_sells').rate, 84.7);
+assert.equal(bbr.quotes.find(q => q.branchId === 'bbr-2').sourcePublishedAt, new Date('2026-12-11T17:43:00+03:00').toISOString());
+assert.equal(bbr.quotes[0].availability, 'unknown');
+assert.equal(bbr.quotes.every(q => q.branchSpecific), true);
+assert.equal(bbr.desks.find(d => d.id === 'bbr-37').zone, 'ttk_to_mkad');
+
 fs.rmSync(outputRoot, { recursive: true, force: true });
-console.log('Scanner tests passed: direction, phone-independent eligibility, informational cash availability, crossed-spread guard, capital-sensitive profit tiers, threshold diagnostics, same-bank route exclusion, banknote commission warnings, KAMKOMBANK API parsing, AKIBANK official Moscow parsing, Expobank branch tables, Bank Druzhba Moscow branch tabs, Socium Bank Moscow office, and rate directions.');
+console.log('Scanner tests passed: direction, phone-independent eligibility, informational cash availability, crossed-spread guard, capital-sensitive profit tiers, threshold diagnostics, same-bank route exclusion, banknote commission warnings, KAMKOMBANK API parsing, AKIBANK official Moscow parsing, Expobank branch tables, Bank Druzhba Moscow branch tabs, Socium Bank Moscow office, BBR Bank per-office GraphQL quotes, and rate directions.');

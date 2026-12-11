@@ -5,6 +5,7 @@ import { fetchAkibank } from "./akibank";
 import { fetchExpobank } from "./expobank";
 import { fetchDruzhba } from "./druzhba";
 import { fetchSocium } from "./socium";
+import { fetchBbr } from "./bbr";
 import { fetchTransstroybank } from "./transstroybank";
 import { fetchVneshfinbank } from "./vneshfinbank";
 
@@ -22,6 +23,7 @@ export async function fetchAllOfficialProviders(): Promise<ScannerProviderResult
     { name: "Экспобанк", run: fetchExpobank },
     { name: "Банк Дружба", run: fetchDruzhba },
     { name: "Социум-Банк", run: fetchSocium },
+    { name: "ББР Банк", run: fetchBbr },
   ];
   const providers = await Promise.allSettled(tasks.map(task => task.run()));
   return providers.map((result, index) => {
