@@ -41,6 +41,10 @@ export async function GET(request: Request) {
       profitableRoutes: result.routes.length,
     },
     routes: result.routes,
+    // Positive preliminary opportunities below the configured threshold are
+    // returned separately for transparency; they are not labeled qualifying.
+    candidateRoutes: result.candidates,
+    nearMissRoutes: result.candidates.filter(route => route.netProfitRub < config.minProfitRub),
     desks,
     quotes,
     rejectedQuotes: result.rejectedQuotes,

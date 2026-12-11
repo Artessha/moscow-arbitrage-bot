@@ -42,5 +42,28 @@ export function partitionQuotes(
     if (reason) rejected.push({ quoteId: q.id, reason });
     else accepted.push(q);
   }
-  return { accepted, rejected };
+
+  // A normal cash desk spread must not have the bank buying USD above its own
+  // selling rate. Treat a crossed pair as a source/parser-direction defect.
+  const byBranch = new Map<string, NormalizedQuote[]>();
+  for (const q of accepted) {
+    const pair = byBranch.get(q.branchId) ?? [];
+    pair.push(q);
+    byBranch.set(q.branchId, pair);
+  }
+  const crossed = new Set<string>();
+  for (const pair of byBranch.values()) {
+    const bankBuys = pair.filter(q => q.operation === "bank_buys").sort((a, b) => Date.parse(b.retrievedAt) - Date.parse(a.retrievedAt))[0];
+    const bankSells = pair.filter(q => q.operation === "bank_sells").sort((a, b) => Date.parse(b.retrievedAt) - Date.parse(a.retrievedAt))[0];
+    if (bankBuys && bankSells && bankBuys.rate > bankSells.rate) {
+      crossed.add(bankBuys.id);
+      crossed.add(bankSells.id);
+    }
+  }
+  const filtered = accepted.filter(q => {
+    if (!crossed.has(q.id)) return true;
+    rejected.push({ quoteId: q.id, reason: "crossed_bank_spread_possible_rate_direction_error" });
+    return false;
+  });
+  return { accepted: filtered, rejected };
 }

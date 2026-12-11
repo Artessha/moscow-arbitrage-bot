@@ -48,10 +48,11 @@ export function parseTransstroybankHtml(html: string, retrievedAt = new Date().t
 
     const rowStart = block.search(/<div class="currency-table--item__exchange_grid[^"]*"[^>]*data-curr="USD"/i);
     const row = rowStart >= 0 ? block.slice(rowStart, block.indexOf("</div>", rowStart) + 6 + 2500) : block;
+    // Official labels are from the customer's perspective:
+    // "Продать" = client sells USD to bank => bank_buys.
+    // "Купить" = client buys USD from bank => bank_sells.
     const bankBuys = parseRate(firstText(row, /class="v21-exchange-table__value--buy-value"[^>]*>([\s\S]*?)<\/span>/i));
     const bankSells = parseRate(firstText(row, /class="v21-exchange-table__value--sell-value"[^>]*>([\s\S]*?)<\/span>/i));
-
-    // The page labels are the customer's action: "Продать" means customer sells USD to the bank.
     if (bankBuys === null || bankSells === null) {
       errors.push({ branchId: deskId, message: "USD-курс отсутствует или изменился формат официальной страницы." });
       continue;

@@ -48,6 +48,8 @@ export function parseVneshfinbankHtml(html: string, retrievedAt = new Date().toI
       continue;
     }
 
+    // The official USD columns are ordered "покупка" then "продажа"
+    // from the bank's perspective: bank_buys, then bank_sells.
     const bankBuys = parseRate(cells[3]);
     const bankSells = parseRate(cells[4]);
     if (bankBuys === null || bankSells === null) {

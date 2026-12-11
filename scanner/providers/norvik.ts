@@ -58,6 +58,7 @@ export function parseNorvikHtml(html: string, retrievedAt = new Date().toISOStri
     desks.push(desk);
 
     const row = table.match(/<div role="row"[^>]*data-currency="USD"[^>]*>[\s\S]*?<\/div>\s*<\/div>/i)?.[0] ?? table;
+    // Norvik labels rate-type from the bank's perspective.
     const bankBuys = parseRate(row.match(/data-rate-type="buy"[^>]*data-rate="([^"]+)"/i)?.[1]);
     const bankSells = parseRate(row.match(/data-rate-type="sell"[^>]*data-rate="([^"]+)"/i)?.[1]);
     const publishedRaw = attrOf(tableTag, "data-updated-at")

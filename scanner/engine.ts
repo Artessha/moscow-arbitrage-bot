@@ -15,7 +15,7 @@ export function buildRoutes(
   quotes: NormalizedQuote[],
   config: ScannerConfig = DEFAULT_SCANNER_CONFIG,
   now = Date.now()
-): { routes: RouteCandidate[]; rejectedQuotes: ReturnType<typeof partitionQuotes>["rejected"] } {
+): { routes: RouteCandidate[]; candidates: RouteCandidate[]; rejectedQuotes: ReturnType<typeof partitionQuotes>["rejected"] } {
   if (!Number.isSafeInteger(config.capitalRub) || config.capitalRub < 1_000) {
     throw new Error("capitalRub must be a safe integer >= 1000");
   }
@@ -59,14 +59,16 @@ export function buildRoutes(
     const capitalUsedRub = Math.floor(usdAmount * buyQuote.rate * 100) / 100;
     // Whole-dollar purchases leave the unused RUB balance with the operator.
     const netProfitRub = Math.floor((grossReturnRub - capitalUsedRub - feesRub) * 100) / 100;
-    if (netProfitRub < config.minProfitRub) continue;
+    // Keep every positive route for diagnostics; the user-facing qualifying
+    // list is filtered by minProfitRub only after all calculations are done.
+    if (netProfitRub <= 0) continue;
 
     const bothOnsite = buyQuote.status === "onsite_confirmed" && sellQuote.status === "onsite_confirmed";
     const bothPhone = ["phone_confirmed", "onsite_confirmed"].includes(buyQuote.status) &&
       ["phone_confirmed", "onsite_confirmed"].includes(sellQuote.status);
     const availabilityConfirmed = buyQuote.availability === "available" && sellQuote.availability === "available";
     const warnings: string[] = [];
-    if (!bothPhone) warnings.push("Обе кассы необходимо подтвердить по телефону перед выездом.");
+    if (!bothPhone) warnings.push("Перед выездом исполнитель самостоятельно проверяет курс и наличие наличных по телефону.");
     if (!availabilityConfirmed) warnings.push("Наличие нужной суммы наличных не подтверждено.");
     if (buyQuote.sourcePublishedAt === null || sellQuote.sourcePublishedAt === null) {
       warnings.push("Один или оба источника не публикуют время обновления курса; указано время получения данных.");
@@ -86,5 +88,10 @@ export function buildRoutes(
       warnings,
     });
   }
-  return { routes: routes.sort((a, b) => b.netProfitRub - a.netProfitRub), rejectedQuotes: rejected };
+  const candidates = routes.sort((a, b) => b.netProfitRub - a.netProfitRub);
+  return {
+    routes: candidates.filter(route => route.netProfitRub >= config.minProfitRub),
+    candidates,
+    rejectedQuotes: rejected,
+  };
 }
