@@ -1,0 +1,75 @@
+import type { CashDeskRecord, NormalizedQuote, RouteCandidate, ScannerConfig } from "./types";
+import { partitionQuotes } from "./validate";
+
+export const DEFAULT_SCANNER_CONFIG: ScannerConfig = {
+  capitalRub: 600_000,
+  flatFeeRub: 200,
+  minProfitRub: 7_000,
+  maxQuoteAgeMs: 15 * 60_000,
+  maxFutureSkewMs: 60_000,
+  allowedZones: ["inside_ttk", "ttk_to_mkad"],
+};
+
+export function buildRoutes(
+  desks: CashDeskRecord[],
+  quotes: NormalizedQuote[],
+  config: ScannerConfig = DEFAULT_SCANNER_CONFIG,
+  now = Date.now()
+): { routes: RouteCandidate[]; rejectedQuotes: ReturnType<typeof partitionQuotes>["rejected"] } {
+  if (!Number.isSafeInteger(config.capitalRub) || config.capitalRub < 1_000) {
+    throw new Error("capitalRub must be a safe integer >= 1000");
+  }
+  const { accepted, rejected } = partitionQuotes(quotes, desks, config, now);
+  const deskById = new Map(desks.map(d => [d.id, d]));
+  const latest = new Map<string, NormalizedQuote>();
+  for (const q of accepted) {
+    const key = q.branchId + ":" + q.operation;
+    const prev = latest.get(key);
+    if (!prev || Date.parse(q.retrievedAt) > Date.parse(prev.retrievedAt)) latest.set(key, q);
+  }
+
+  const buys = [...latest.values()].filter(q => q.operation === "bank_sells");
+  const sells = [...latest.values()].filter(q => q.operation === "bank_buys");
+  const routes: RouteCandidate[] = [];
+
+  for (const buyQuote of buys) for (const sellQuote of sells) {
+    if (buyQuote.branchId === sellQuote.branchId) continue;
+    const buyDesk = deskById.get(buyQuote.branchId)!;
+    const sellDesk = deskById.get(sellQuote.branchId)!;
+    if (!config.allowedZones.includes(buyDesk.zone) || !config.allowedZones.includes(sellDesk.zone)) continue;
+
+    const usdAmount = Math.floor((config.capitalRub / buyQuote.rate) * 100) / 100;
+    if (usdAmount <= 0) continue;
+    if (buyQuote.availableAmountUsd !== null && buyQuote.availableAmountUsd < usdAmount) continue;
+    if (sellQuote.availableAmountUsd !== null && sellQuote.availableAmountUsd < usdAmount) continue;
+
+    const grossReturnRub = Math.floor(usdAmount * sellQuote.rate * 100) / 100;
+    const feesRub = config.flatFeeRub + buyQuote.flatFeeRub + sellQuote.flatFeeRub +
+      usdAmount * (buyQuote.feePerUsd + sellQuote.feePerUsd);
+    const netProfitRub = Math.floor((grossReturnRub - config.capitalRub - feesRub) * 100) / 100;
+    if (netProfitRub < config.minProfitRub) continue;
+
+    const bothOnsite = buyQuote.status === "onsite_confirmed" && sellQuote.status === "onsite_confirmed";
+    const bothPhone = ["phone_confirmed", "onsite_confirmed"].includes(buyQuote.status) &&
+      ["phone_confirmed", "onsite_confirmed"].includes(sellQuote.status);
+    const availabilityConfirmed = buyQuote.availability === "available" && sellQuote.availability === "available";
+    const warnings: string[] = [];
+    if (!bothPhone) warnings.push("Обе кассы необходимо подтвердить по телефону перед выездом.");
+    if (!availabilityConfirmed) warnings.push("Наличие нужной суммы наличных не подтверждено.");
+    if (buyQuote.sourcePublishedAt === null || sellQuote.sourcePublishedAt === null) {
+      warnings.push("Один или оба источника не публикуют время обновления курса; указано время получения данных.");
+    }
+
+    routes.push({
+      buyDesk, sellDesk, buyQuote, sellQuote, capitalRub: config.capitalRub,
+      usdAmount, buyRate: buyQuote.rate, sellRate: sellQuote.rate,
+      grossReturnRub, feesRub, netProfitRub,
+      roiPct: netProfitRub / config.capitalRub * 100,
+      confidence: bothOnsite ? "onsite_confirmed" : bothPhone ? "phone_confirmed" : "indicative",
+      availability: availabilityConfirmed ? "confirmed" :
+        buyQuote.availability === "unavailable" || sellQuote.availability === "unavailable" ? "insufficient" : "unconfirmed",
+      warnings,
+    });
+  }
+  return { routes: routes.sort((a, b) => b.netProfitRub - a.netProfitRub), rejectedQuotes: rejected };
+}
