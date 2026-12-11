@@ -53,3 +53,5 @@ Two server-side adapters are implemented against live official HTML:
 - Norvik: exact office ID from the USD office table, explicit bank-side data-rate-type values, branch update timestamp, address, hours and availability text. data-rate-type=buy maps to bank_buys; sell maps to bank_sells. “Больше 5 000 $” is a lower bound and is not sufficient to certify a 7,000+ USD operation.
 
 Both providers emit branch-specific published quotes, not phone-confirmed quotes. Unknown commissions and unconfirmed cash status remain visible warnings and must be resolved before execution.
+
+- Vneshfinbank: official rates table exposes separate Moscow branch rows for Central, Ryazansky and Mitino. Table headings are bank-side purchase and sale, mapped to bank_buys and bank_sells respectively. Branch addresses are matched to a reviewed internal desk registry; unrecognized new addresses are emitted as errors, not guessed. Publication time and cash availability are not present in the table, so retrieval time and a 5-minute TTL are used.

@@ -6,23 +6,37 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export async function GET() {
+export async function GET(request: Request) {
   const startedAt = Date.now();
+  const url = new URL(request.url);
+  const requestedCapital = Number(url.searchParams.get("capital") ?? DEFAULT_SCANNER_CONFIG.capitalRub);
+  const capitalRub = Number.isSafeInteger(requestedCapital) && requestedCapital >= 1_000
+    ? requestedCapital
+    : DEFAULT_SCANNER_CONFIG.capitalRub;
+  const config = { ...DEFAULT_SCANNER_CONFIG, capitalRub };
+
   const providers = await fetchAllOfficialProviders();
   const desks = providers.flatMap(provider => provider.desks);
   const quotes = providers.flatMap(provider => provider.quotes);
-  const result = buildRoutes(desks, quotes, DEFAULT_SCANNER_CONFIG, Date.now());
+  const result = buildRoutes(desks, quotes, config, Date.now());
+  const deskById = new Map(desks.map(desk => [desk.id, desk]));
+  const routeEligibleQuotes = quotes.filter(quote => {
+    const desk = deskById.get(quote.branchId);
+    return !!desk && config.allowedZones.includes(desk.zone) && Date.parse(quote.expiresAt) > Date.now();
+  });
 
   return NextResponse.json({
     generatedAt: new Date().toISOString(),
     durationMs: Date.now() - startedAt,
-    config: DEFAULT_SCANNER_CONFIG,
+    config,
     coverage: {
       providersAttempted: providers.length,
       providersWithData: providers.filter(provider => provider.quotes.length > 0).length,
       cashDesksDiscovered: desks.length,
       cashDesksInsideTtkReviewed: desks.filter(desk => desk.zone === "inside_ttk").length,
       branchSpecificQuotes: quotes.filter(quote => quote.branchSpecific).length,
+      routeEligibleQuotes: routeEligibleQuotes.length,
+      desksAwaitingZoneReview: desks.filter(desk => desk.zone === "unknown").length,
       freshQuotes: quotes.filter(quote => Date.parse(quote.expiresAt) > Date.now()).length,
       profitableRoutes: result.routes.length,
     },

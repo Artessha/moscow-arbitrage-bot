@@ -18,17 +18,17 @@ export interface BankSourceEntry {
 }
 
 export const MOSCOW_BANK_CATALOG: BankSourceEntry[] = [
-  { id: "transstroybank", name: "Трансстройбанк", status: "official_branch_rates", officialUrl: "https://transstroybank.ru/chastnym-klientam/currency-exchange/moskva/", notes: "Официальная страница перечисляет московские кассы с адресами и курсами; отдельно проверять комиссию и лимиты по купюрам." },
-  { id: "norvik", name: "Норвик Банк", status: "official_branch_rates", officialUrl: "https://norvikbank.ru/retail/currency/usd/", notes: "Официальная USD-страница показывает офисы, адреса, время обновления и опубликованное наличие; наличие подтверждать звонком." },
+  { id: "transstroybank", name: "Трансстройбанк", status: "official_branch_rates", officialUrl: "https://transstroybank.ru/chastnym-klientam/currency-exchange/moskva/", notes: "Официальная страница перечисляет московские кассы с адресами и курсами. В таблице «Продать» — клиент продаёт USD банку (bank_buys), «Купить» — клиент покупает USD у банка (bank_sells); комиссию и лимиты по купюрам проверять отдельно." },
+  { id: "norvik", name: "Норвик Банк", status: "official_branch_rates", officialUrl: "https://norvikbank.ru/retail/currency/usd/", notes: "Официальная USD-страница показывает офисы, адреса, время обновления и опубликованное наличие. «Банк покупает» = bank_buys, «Банк продаёт» = bank_sells; наличие подтверждать звонком." },
   { id: "expobank", name: "Экспобанк", status: "official_office_selector", officialUrl: "https://www.expobank.ru/service/exchange/", notes: "Официальная страница позволяет выбрать московский офис; получать курс именно выбранной кассы." },
   { id: "kamkombank", name: "Камкомбанк", status: "official_office_selector", officialUrl: "https://www.kamkombank.ru/rus/individuals/curren-operat/dollar-usd-rate/", notes: "Есть официальный раздел USD и отдельный список московских офисов; связку курса с конкретной кассой ещё проверить." },
   { id: "akibank", name: "Акибанк", status: "official_city_rates_only", officialUrl: "https://www.akibank.ru/all-courses/", notes: "Официальная страница содержит общий курс для Москвы и комиссию; не считать branch-specific до проверки." },
-  { id: "bank-kazani", name: "Банк Казани", status: "source_to_verify", notes: "Проверить московские кассы, официальный источник и наличие наличного USD." },
-  { id: "druzhba", name: "Дружба", status: "source_to_verify", notes: "Проверить точные московские отделения, кассовые курсы и комиссию." },
+  { id: "bank-kazani", name: "Банк Казани", status: "official_city_rates_only", officialUrl: "https://www.bankofkazan.ru/", notes: "Официальный сайт публикует общий курс USD и список офисов Москвы, но найденная страница не связывает курс с каждой отдельной кассой; в маршруты не включать до branch-specific источника." },
+  { id: "druzhba", name: "Дружба", status: "official_city_rates_only", officialUrl: "https://bankd.ru/", notes: "Официальный сайт публикует общий курс и московские контакты/кассы, но не подтверждает раздельные курсы по каждой кассе; в маршруты не включать до branch-specific источника." },
   { id: "akcept", name: "Акцепт", status: "source_to_verify", notes: "Проверить наличие московских касс и официальный источник курсов." },
   { id: "sdm", name: "СДМ-Банк", status: "source_to_verify", notes: "Проверить офисные курсы, кассовую доступность и комиссии." },
   { id: "bbr", name: "ББР Банк", status: "source_to_verify", notes: "Проверить официальную выдачу курсов по московским офисам." },
-  { id: "vneshfinbank", name: "Внешфинбанк", status: "source_to_verify", notes: "Проверить официальный курс по каждой московской кассе." },
+  { id: "vneshfinbank", name: "Внешфинбанк", status: "official_branch_rates", officialUrl: "https://www.vfbank.ru/rates/all/", notes: "Официальная таблица содержит USD-покупку и продажу по трём московским отделениям; комиссия и наличие требуют отдельного подтверждения." },
   { id: "avangard", name: "Авангард", status: "source_to_verify", notes: "Проверить офисы с наличным USD и branch-specific тарифы." },
   { id: "fora", name: "Фора-Банк", status: "source_to_verify", notes: "Проверить валютные кассы и офисные тарифы." },
   { id: "socium", name: "Социум-Банк", status: "source_to_verify", notes: "Проверить московский офис и источник курса." },

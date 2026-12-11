@@ -1,15 +1,16 @@
 import type { CashDeskRecord, ProviderResult } from "../types";
 import { fetchNorvik } from "./norvik";
 import { fetchTransstroybank } from "./transstroybank";
+import { fetchVneshfinbank } from "./vneshfinbank";
 
 export interface ScannerProviderResult extends ProviderResult {
   desks: CashDeskRecord[];
 }
 
 export async function fetchAllOfficialProviders(): Promise<ScannerProviderResult[]> {
-  const providers = await Promise.allSettled([fetchTransstroybank(), fetchNorvik()]);
+  const providers = await Promise.allSettled([fetchTransstroybank(), fetchNorvik(), fetchVneshfinbank()]);
   return providers.map((result, index) => {
-    const fallbackName = index === 0 ? "Трансстройбанк" : "Норвик Банк";
+    const fallbackName = ["Трансстройбанк", "Норвик Банк", "Внешфинбанк"][index] ?? "Банк";
     if (result.status === "fulfilled") return result.value;
     return {
       provider: fallbackName,
