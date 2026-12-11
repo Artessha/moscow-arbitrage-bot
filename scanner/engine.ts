@@ -22,7 +22,6 @@ export function buildRoutes(
   if (!Number.isFinite(config.flatFeeRub) || config.flatFeeRub < 0) {
     throw new Error("flatFeeRub must be a finite non-negative number");
   }
-
   const { accepted, rejected } = partitionQuotes(quotes, desks, config, now);
   const deskById = new Map(desks.map(d => [d.id, d]));
   const latest = new Map<string, NormalizedQuote>();
@@ -32,7 +31,6 @@ export function buildRoutes(
     if (!prev || Date.parse(q.retrievedAt) > Date.parse(prev.retrievedAt)) latest.set(key, q);
   }
 
-  // A physical cash exchange is modeled in whole USD banknotes, not fractional cents.
   const buys = [...latest.values()].filter(q => q.operation === "bank_sells");
   const sells = [...latest.values()].filter(q => q.operation === "bank_buys");
   const routes: RouteCandidate[] = [];
@@ -43,16 +41,15 @@ export function buildRoutes(
     const sellDesk = deskById.get(sellQuote.branchId)!;
     if (!config.allowedZones.includes(buyDesk.zone) || !config.allowedZones.includes(sellDesk.zone)) continue;
 
+    // Physical cash exchange is modeled in whole USD banknotes.
     const usdAmount = Math.floor(config.capitalRub / buyQuote.rate);
     if (usdAmount <= 0) continue;
     if (buyQuote.availableAmountUsd !== null && buyQuote.availableAmountUsd < usdAmount) continue;
     if (sellQuote.availableAmountUsd !== null && sellQuote.availableAmountUsd < usdAmount) continue;
 
     const grossReturnRub = Math.floor(usdAmount * sellQuote.rate * 100) / 100;
-
-    // Known branch fees replace the planning allowance only when both legs explicitly
-    // disclose their flat fee. If either leg is unknown, retain one conservative
-    // route-level allowance (not one allowance per dollar or per bank).
+    // Confirmed branch fees replace the planning allowance only when both legs
+    // explicitly disclose their flat fee. Otherwise retain one route-level reserve.
     const bothFlatFeesKnown = buyQuote.flatFeeKnown === true && sellQuote.flatFeeKnown === true;
     const confirmedFlatFees = (buyQuote.flatFeeKnown ? buyQuote.flatFeeRub : 0) +
       (sellQuote.flatFeeKnown ? sellQuote.flatFeeRub : 0);

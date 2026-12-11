@@ -31,7 +31,7 @@ export interface NormalizedQuote {
   availability: CashAvailability;
   availableAmountUsd: number | null;
   flatFeeRub: number;
-  /** True only when the source explicitly states this branch's flat fee, including an explicit zero. */
+  /** True only when the source explicitly states this branch flat fee, including zero. */
   flatFeeKnown?: boolean;
   feePerUsd: number;
   status: QuoteStatus;
@@ -40,7 +40,7 @@ export interface NormalizedQuote {
 
 export interface ScannerConfig {
   capitalRub: number;
-  /** One total-route planning allowance, used when at least one leg's flat fee is unknown. */
+  /** One total-route planning allowance, used when at least one leg fee is unknown. */
   flatFeeRub: number;
   minProfitRub: number;
   maxQuoteAgeMs: number;
