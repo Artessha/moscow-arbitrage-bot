@@ -1,0 +1,57 @@
+/**
+ * Moscow bank coverage catalogue.
+ * Discovery registry only: no quote is route-eligible until the exact cash desk,
+ * rate directions, freshness, fees and cash availability have been verified.
+ */
+export type BankSourceStatus =
+  | "official_branch_rates"
+  | "official_office_selector"
+  | "official_city_rates_only"
+  | "source_to_verify";
+
+export interface BankSourceEntry {
+  id: string;
+  name: string;
+  status: BankSourceStatus;
+  officialUrl?: string;
+  notes: string;
+}
+
+export const MOSCOW_BANK_CATALOG: BankSourceEntry[] = [
+  { id: "transstroybank", name: "Трансстройбанк", status: "official_branch_rates", officialUrl: "https://transstroybank.ru/chastnym-klientam/currency-exchange/moskva/", notes: "Официальная страница перечисляет московские кассы с адресами и курсами; отдельно проверять комиссию и лимиты по купюрам." },
+  { id: "norvik", name: "Норвик Банк", status: "official_branch_rates", officialUrl: "https://norvikbank.ru/retail/currency/usd/", notes: "Официальная USD-страница показывает офисы, адреса, время обновления и опубликованное наличие; наличие подтверждать звонком." },
+  { id: "expobank", name: "Экспобанк", status: "official_office_selector", officialUrl: "https://www.expobank.ru/service/exchange/", notes: "Официальная страница позволяет выбрать московский офис; получать курс именно выбранной кассы." },
+  { id: "kamkombank", name: "Камкомбанк", status: "official_office_selector", officialUrl: "https://www.kamkombank.ru/rus/individuals/curren-operat/dollar-usd-rate/", notes: "Есть официальный раздел USD и отдельный список московских офисов; связку курса с конкретной кассой ещё проверить." },
+  { id: "akibank", name: "Акибанк", status: "official_city_rates_only", officialUrl: "https://www.akibank.ru/all-courses/", notes: "Официальная страница содержит общий курс для Москвы и комиссию; не считать branch-specific до проверки." },
+  { id: "bank-kazani", name: "Банк Казани", status: "source_to_verify", notes: "Проверить московские кассы, официальный источник и наличие наличного USD." },
+  { id: "druzhba", name: "Дружба", status: "source_to_verify", notes: "Проверить точные московские отделения, кассовые курсы и комиссию." },
+  { id: "akcept", name: "Акцепт", status: "source_to_verify", notes: "Проверить наличие московских касс и официальный источник курсов." },
+  { id: "sdm", name: "СДМ-Банк", status: "source_to_verify", notes: "Проверить офисные курсы, кассовую доступность и комиссии." },
+  { id: "bbr", name: "ББР Банк", status: "source_to_verify", notes: "Проверить официальную выдачу курсов по московским офисам." },
+  { id: "vneshfinbank", name: "Внешфинбанк", status: "source_to_verify", notes: "Проверить официальный курс по каждой московской кассе." },
+  { id: "avangard", name: "Авангард", status: "source_to_verify", notes: "Проверить офисы с наличным USD и branch-specific тарифы." },
+  { id: "fora", name: "Фора-Банк", status: "source_to_verify", notes: "Проверить валютные кассы и офисные тарифы." },
+  { id: "socium", name: "Социум-Банк", status: "source_to_verify", notes: "Проверить московский офис и источник курса." },
+  { id: "professional", name: "Профессионал Банк", status: "source_to_verify", notes: "Проверить индивидуальные условия для крупных сумм и точный офис." },
+  { id: "primorye", name: "Приморье", status: "source_to_verify", notes: "Проверить московские офисы и кассовые курсы." },
+  { id: "zhivago", name: "Живаго Банк", status: "source_to_verify", notes: "Проверить официальные курсы и наличие USD." },
+  { id: "solid", name: "Солид Банк", status: "source_to_verify", notes: "Проверить комиссию по сериям банкнот и офисные курсы." },
+  { id: "absolut", name: "Абсолют Банк", status: "source_to_verify", notes: "Проверить валютные кассы и офисные тарифы." },
+  { id: "zenit", name: "Банк ЗЕНИТ", status: "source_to_verify", notes: "Проверить отделения с наличным USD." },
+  { id: "alfa", name: "Альфа-Банк", status: "source_to_verify", notes: "Проверить клиентские ограничения и кассовые курсы по офисам." },
+  { id: "psb", name: "ПСБ", status: "source_to_verify", notes: "Проверить отделения с наличным USD, лимиты и branch-specific курс." },
+  { id: "sovcom", name: "Совкомбанк", status: "source_to_verify", notes: "Проверить офисы с наличной валютой; не использовать онлайн-курс." },
+  { id: "mts", name: "МТС Банк", status: "source_to_verify", notes: "Проверить кассы и возможность обмена наличного USD." },
+  { id: "vtb", name: "ВТБ", status: "source_to_verify", notes: "Отобрать только отделения с подтверждёнными валютными кассами." },
+  { id: "gazprombank", name: "Газпромбанк", status: "source_to_verify", notes: "Проверить кассы, клиентские условия и наличие наличных." },
+  { id: "rshb", name: "Россельхозбанк", status: "source_to_verify", notes: "Фильтровать только отделения, где реально проводится наличный USD." },
+  { id: "sber", name: "Сбербанк", status: "source_to_verify", notes: "Учитывать только подтверждённые валютные кассы." },
+  { id: "lantabank", name: "Ланта-Банк", status: "source_to_verify", notes: "Проверить московские кассы и источник курса." },
+  { id: "realist", name: "Реалист Банк", status: "source_to_verify", notes: "Проверить курсы по московским офисам и комиссии." },
+  { id: "agros", name: "Агророс", status: "source_to_verify", notes: "Проверить московские кассы и тарифы; не переносить региональные условия." },
+  { id: "ketovsky", name: "Кетовский коммерческий банк", status: "source_to_verify", notes: "Проверить московский офис и возможность наличного обмена." },
+  { id: "sbi", name: "Эс-Би-Ай Банк", status: "source_to_verify", notes: "Проверить доступность наличного обмена USD." },
+  { id: "intesa", name: "Банк Интеза", status: "source_to_verify", notes: "Проверить актуальный статус наличных валютных операций." },
+  { id: "uralsib", name: "Банк Уралсиб", status: "source_to_verify", notes: "Проверить отделения с наличным USD, сумму и курс кассы." },
+  { id: "raiffeisen", name: "Райффайзенбанк", status: "source_to_verify", notes: "Проверить актуальную доступность наличного обмена USD." },
+];
