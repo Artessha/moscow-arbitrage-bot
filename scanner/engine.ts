@@ -56,7 +56,9 @@ export function buildRoutes(
     const flatFeesRub = bothFlatFeesKnown ? confirmedFlatFees : config.flatFeeRub + confirmedFlatFees;
     const perUsdFeesRub = usdAmount * (buyQuote.feePerUsd + sellQuote.feePerUsd);
     const feesRub = flatFeesRub + perUsdFeesRub;
-    const capitalUsedRub = Math.floor(usdAmount * buyQuote.rate * 100) / 100;\n    // Whole-dollar purchases leave the unused RUB balance with the operator.\n    const netProfitRub = Math.floor((grossReturnRub - capitalUsedRub - feesRub) * 100) / 100;
+    const capitalUsedRub = Math.floor(usdAmount * buyQuote.rate * 100) / 100;
+    // Whole-dollar purchases leave the unused RUB balance with the operator.
+    const netProfitRub = Math.floor((grossReturnRub - capitalUsedRub - feesRub) * 100) / 100;
     if (netProfitRub < config.minProfitRub) continue;
 
     const bothOnsite = buyQuote.status === "onsite_confirmed" && sellQuote.status === "onsite_confirmed";
