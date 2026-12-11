@@ -39,6 +39,9 @@ export function buildRoutes(
     if (buyQuote.branchId === sellQuote.branchId) continue;
     const buyDesk = deskById.get(buyQuote.branchId)!;
     const sellDesk = deskById.get(sellQuote.branchId)!;
+    // The operator must buy at one bank and sell to a different bank.
+    // Two branches of the same bank are not an arbitrage route.
+    if (buyDesk.bankName === sellDesk.bankName) continue;
     if (!config.allowedZones.includes(buyDesk.zone) || !config.allowedZones.includes(sellDesk.zone)) continue;
 
     // Physical cash exchange is modeled in whole USD banknotes.
@@ -79,6 +82,18 @@ export function buildRoutes(
     else warnings.push(`Продажа: опубликованный остаток ${sellQuote.availableAmountUsd.toLocaleString("ru-RU")} USD.`);
     if (buyQuote.availableAmountUsd !== null && buyQuote.availableAmountUsd < usdAmount) warnings.push("Покупка: опубликованный остаток меньше расчётного объёма; прибыль рассчитана на весь капитал и требует подтверждения полного объёма.");
     if (sellQuote.availableAmountUsd !== null && sellQuote.availableAmountUsd < usdAmount) warnings.push("Продажа: опубликованный остаток меньше расчётного объёма; прибыль рассчитана на весь капитал и требует подтверждения полного объёма.");
+    if (/справочн|может отличаться/i.test(buyQuote.notes ?? "")) {
+      warnings.push("Покупка: банк указывает, что опубликованный курс справочный или может отличаться в конкретной кассе; уточнить перед поездкой.");
+    }
+    if (/справочн|может отличаться/i.test(sellQuote.notes ?? "")) {
+      warnings.push("Продажа: банк указывает, что опубликованный курс справочный или может отличаться в конкретной кассе; уточнить перед поездкой.");
+    }
+    if (/серии банкнот|старого образца|комиссия[^.]{0,80}зависит|зависит[^.]{0,80}комиссия/i.test(buyQuote.notes ?? "")) {
+      warnings.push("Покупка: источник предупреждает о возможной комиссии по серии/типу банкнот; резерв 200 ₽ может быть недостаточен.");
+    }
+    if (/серии банкнот|старого образца|комиссия[^.]{0,80}зависит|зависит[^.]{0,80}комиссия/i.test(sellQuote.notes ?? "")) {
+      warnings.push("Продажа: источник предупреждает о возможной комиссии по серии/типу банкнот; резерв 200 ₽ может быть недостаточен.");
+    }
     if (buyQuote.sourcePublishedAt === null || sellQuote.sourcePublishedAt === null) {
       warnings.push("Один или оба источника не публикуют время обновления курса; указано время получения данных.");
     }

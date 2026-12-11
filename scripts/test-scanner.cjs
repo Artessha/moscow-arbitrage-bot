@@ -17,7 +17,7 @@ for (const file of ['types.ts', 'validate.ts', 'engine.ts']) {
 
 const { buildRoutes } = require(path.join(outputRoot, 'engine.js'));
 
-for (const file of ['html-utils.ts', 'kamkombank.ts']) {
+for (const file of ['html-utils.ts', 'russian-ca.ts', 'kamkombank.ts', 'akibank.ts', 'expobank.ts']) {
   const source = fs.readFileSync(path.join(sourceRoot, 'providers', file), 'utf8');
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
@@ -25,6 +25,8 @@ for (const file of ['html-utils.ts', 'kamkombank.ts']) {
   fs.writeFileSync(path.join(outputRoot, 'providers', file.replace(/\.ts$/, '.js')), compiled);
 }
 const { parseKamkombankData } = require(path.join(outputRoot, 'providers', 'kamkombank.js'));
+const { parseAkibankHtml } = require(path.join(outputRoot, 'providers', 'akibank.js'));
+const { parseExpobankHtml } = require(path.join(outputRoot, 'providers', 'expobank.js'));
 const now = Date.now();
 const timestamp = new Date(now).toISOString();
 const desks = [
@@ -90,6 +92,26 @@ const explicitlyUnavailable = [
 explicitlyUnavailable[0].availability = 'unavailable';
 assert.equal(buildRoutes(desks, explicitlyUnavailable, config, now).candidates.length, 0);
 
+// Different branches of the same bank are not a valid buy/sell route.
+const sameBankDesks = [
+  { id: 'S1', bankName: 'Same Bank', branchName: 'Branch 1', address: 'A, Moscow', zone: 'inside_ttk', active: true },
+  { id: 'S2', bankName: 'Same Bank', branchName: 'Branch 2', address: 'B, Moscow', zone: 'inside_ttk', active: true },
+];
+const sameBankOnly = buildRoutes(sameBankDesks, [
+  quote('S1', 'bank_sells', 82), quote('S1', 'bank_buys', 81),
+  quote('S2', 'bank_sells', 84), quote('S2', 'bank_buys', 83),
+], config, now);
+assert.equal(sameBankOnly.candidates.length, 0);
+
+// Banknote-series commission caveats must be surfaced as route warnings.
+const commissionCaveatQuotes = [
+  quote('A', 'bank_sells', 82), quote('A', 'bank_buys', 81),
+  quote('B', 'bank_sells', 84), quote('B', 'bank_buys', 83),
+];
+commissionCaveatQuotes[3].notes = 'Комиссия при сдаче USD зависит от серии банкнот.';
+const commissionCaveat = buildRoutes(desks, commissionCaveatQuotes, config, now);
+assert.ok(commissionCaveat.candidates[0].warnings.some(w => w.includes('резерв 200 ₽ может быть недостаточен')));
+
 // A crossed spread is rejected instead of being presented as a possible arbitrage.
 const crossed = buildRoutes(desks, [
   quote('A', 'bank_sells', 82), quote('A', 'bank_buys', 84),
@@ -141,5 +163,33 @@ assert.equal(kam.desks.find(d => d.id === 'kamkom-10532').zone, 'inside_ttk');
 assert.equal(kam.desks.find(d => d.id === 'kamkom-10531').zone, 'ttk_to_mkad');
 assert.match(kam.desks.find(d => d.id === 'kamkom-10532').openingHours, /Пн 09:00–22:00/);
 
+
+// AKIBANK: official Moscow rate block is paired with the bank's sole published
+// Moscow cash office. Purchase/sale are interpreted from the bank perspective.
+const aki = parseAkibankHtml(
+  '<div class="col-md-4"><h4>г.Москва</h4><div class="footer-currency"><div class="thead"><div class="th currency-date">на 11.12.2026</div><div class="th">USD</div><div class="th">EUR</div><div class="th">CNY</div></div><div class="tbody-row"><div class="td">Покупка</div><div class="td"><span>84.10</span></div></div><div class="tbody-row"><div class="td">Продажа</div><div class="td"><span>85.00</span></div></div></div></div><div class="col-md-4"><h4>г.Уфа</h4></div>',
+  '<h2>Дополнительный офис №7 ПАО «АКИБАНК» в г. Москва</h2><table><tr><td>Адрес</td><td>129110, г. Москва, ул. Б. Переяславская, д. 46, стр. 2</td></tr><tr><td>Телефон</td><td>8-800-100-2542</td></tr><tr><td><p>Режим работы</p></td><td><p>Пн–Чт: 09:00–18:00 (касса 09.30–17.00); Пт: 09:00–17:00 (касса 09.30–16.00); Перерыв: 13:00–13:45; Сб, Вс – выходные</p></td></tr></table>',
+  kamRetrievedAt,
+);
+assert.equal(aki.desks.length, 1);
+assert.equal(aki.quotes.find(q => q.operation === 'bank_buys').rate, 84.1);
+assert.equal(aki.quotes.find(q => q.operation === 'bank_sells').rate, 85);
+assert.equal(aki.desks[0].phone, '8-800-100-2542');
+assert.match(aki.desks[0].openingHours, /касса 09.30–17.00/);
+
+// Expobank: office-specific filial_id tables, with explicit customer-perspective
+// labels in the source. Never reverse the two USD columns.
+const expo = parseExpobankHtml(`
+<div class="b-exchangefilial _current" data-role="exchange.bycity.filial.current"><div data-role="exchange.bycity.filial.current.name">ДО «Бизнес-центр Павелецкий»</div><div data-role="exchange.bycity.filial.current.address">115035, г. Москва, Космодамианская наб., д. 52, стр. 5</div><div data-role="exchange.bycity.filial.current.worktime">пн–пт 09:30 — 18:30</div></div>
+<table class="b-exchangerates__table" data-role="exchange.bycity.filial.rates" data-filial-id="1001197" style=""><tr class="_currency" data-currency="USD"><td><span class="b-exchangerates__rate">83.50</span></td><td><span class="b-exchangerates__rate">84.70</span></td></tr></table>
+<table class="b-exchangerates__table" data-role="exchange.bycity.filial.rates" data-filial-id="1001198" style="display:none;"><tr class="_currency" data-currency="USD"><td><span class="b-exchangerates__rate">83.40</span></td><td><span class="b-exchangerates__rate">84.60</span></td></tr></table>
+<div id="exchange-filial-modal"><div class="b-exchangefilial " data-filial-id="1001198"><div data-role="exchange.bycity.filial.name">ДО «Тверской»</div><div data-role="exchange.bycity.filial.address">125047, г. Москва, ул. 1-я Тверская-Ямская д. 28</div><div data-role="exchange.bycity.filial.worktime">пн–пт 09:00 — 19:00</div></div></div>
+`, kamRetrievedAt);
+assert.equal(expo.desks.length, 2);
+assert.equal(expo.quotes.find(q => q.branchId === 'expobank-1001197' && q.operation === 'bank_buys').rate, 83.5);
+assert.equal(expo.quotes.find(q => q.branchId === 'expobank-1001197' && q.operation === 'bank_sells').rate, 84.7);
+assert.equal(expo.desks.find(d => d.id === 'expobank-1001198').zone, 'inside_ttk');
+assert.equal(expo.desks.find(d => d.id === 'expobank-1001198').address, '125047, г. Москва, ул. 1-я Тверская-Ямская д. 28');
+
 fs.rmSync(outputRoot, { recursive: true, force: true });
-console.log('Scanner tests passed: direction, phone-independent eligibility, informational cash availability, crossed-spread guard, capital-sensitive profit tiers, threshold diagnostics, KAMKOMBANK API parsing and direction.');
+console.log('Scanner tests passed: direction, phone-independent eligibility, informational cash availability, crossed-spread guard, capital-sensitive profit tiers, threshold diagnostics, same-bank route exclusion, banknote commission warnings, KAMKOMBANK API parsing, AKIBANK official Moscow parsing, Expobank branch tables, and rate directions.');

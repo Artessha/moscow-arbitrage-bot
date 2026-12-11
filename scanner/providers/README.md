@@ -3,12 +3,14 @@
 Implemented live official-site adapters:
 - Transstroybank Moscow office directory: exact office ID, branch name/address, USD buy/sell rates, phone and published hours where present. The directory does not expose a reliable per-office quote timestamp, so quotes use retrieval time and a 5-minute TTL.
 - Vneshfinbank official branch rates table: three Moscow desks with office-specific USD buy/sell values, addresses, branch phone and hours. No per-branch publication timestamp or cash quantity is exposed; quotes use retrieval time and a 5-minute TTL.
+- AKIBANK official Moscow rate block + official Moscow branch page: one published Moscow cash office, bank-perspective buy/sell directions, cash-desk schedule and phone.
+- Expobank official exchange page: separate USD rate tables keyed by `filial_id` and matching Moscow branch cards; page warns that the displayed rate is informational and cash-note commission may apply.
 - KAMKOMBANK official reservation API: per-office USD buy/sell rates by address_id for Moscow branches; official office API supplies addresses, coordinates and weekly opening schedules. Cash balance and publication timestamp are not exposed.
 - Norvik Bank USD office page: exact office ID, branch name/address, hours, USD rates, office update timestamp, and published cash-availability text. A lower bound such as “more than $5,000” is not treated as proof that a larger transaction is available.
 
 All adapters map rate directions explicitly, preserve source-published time and retrieval time separately, keep availability unconfirmed unless the exact required amount is established, keep fees unknown unless explicitly stated, report parse failures and expire quotes after five minutes.
 
-GET /api/scanner/scan runs all four adapters on demand and returns current raw quotes, branch coverage, validation rejections and route candidates. It is not a background scheduler and does not persist snapshots.
+GET /api/scanner/scan runs all six adapters on demand and returns current raw quotes, branch coverage, validation rejections and route candidates. It is not a background scheduler and does not persist snapshots.
 
 ## Rate direction rules
 
@@ -16,3 +18,8 @@ GET /api/scanner/scan runs all four adapters on demand and returns current raw q
 - Norvik labels are bank actions: “Банк покупает” is bank_buys; “Банк продает” is bank_sells.
 
 Do not enable a discovered branch for route generation until its zone has been manually reviewed. The inside_ttk allowlist is deliberately small; all other branches remain unknown.
+
+
+## Russian Trusted CA
+
+AKIBANK, Expobank and some other Russian bank sites use the official Russian Trusted CA chain. The scanner adds the official Russian Trusted Root CA and Russian Trusted Sub CA to the standard Mozilla roots for these requests only; TLS certificate verification remains enabled. Certificates are from the Gosuslugi portal and their SHA-256 fingerprints are recorded in `russian-ca.ts`. Never disable TLS verification.
