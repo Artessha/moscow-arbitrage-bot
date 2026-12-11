@@ -1,15 +1,16 @@
 # Provider adapters
 
-Add one adapter per institution/source. Do not write a generic scraper that guesses branch mapping.
+Implemented live official-site adapters:
+- Transstroybank Moscow office directory: exact office ID, branch name/address, USD buy/sell rates, phone and published hours where present. The directory does not expose a reliable per-office quote timestamp, so quotes use retrieval time and a 5-minute TTL.
+- Norvik Bank USD office page: exact office ID, branch name/address, hours, USD rates, office update timestamp, and published cash-availability text. A lower bound such as “more than $5,000” is not treated as proof that a larger transaction is available.
 
-Each adapter must:
-- use an official bank URL/API wherever available;
-- identify an exact cash desk using a stable bank branch identifier or a manually reviewed mapping;
-- preserve the bank's own BUY/SELL labels and map them to `bank_buys` / `bank_sells`;
-- distinguish source-published update time from retrieval time;
-- record a short TTL when no publication timestamp exists;
-- report parsing failures per branch without silently returning zero rates;
-- never mark cash as available unless the source explicitly states it;
-- include source URL and adapter version in its output.
+Both adapters map rate directions explicitly, preserve source-published time and retrieval time separately, keep availability unconfirmed unless the exact required amount is established, keep fees unknown unless explicitly stated, report parse failures and expire quotes after five minutes.
 
-Candidate first adapters to implement after source verification: Transstroybank, Norvik Bank, Kamkombank, Vneshfinbank, Avangard, Energobank. These are implementation targets, not a claim that current quotes or cash availability have been verified.
+GET /api/scanner/scan runs the adapters on demand and returns current raw quotes, branch coverage, validation rejections and route candidates. It is not a background scheduler and does not persist snapshots.
+
+## Rate direction rules
+
+- Transstroybank labels are customer actions: “Продать” is the customer selling USD to the bank (bank_buys); “Купить” is the customer buying USD from the bank (bank_sells).
+- Norvik labels are bank actions: “Банк покупает” is bank_buys; “Банк продает” is bank_sells.
+
+Do not enable a discovered branch for route generation until its zone has been manually reviewed. The inside_ttk allowlist is deliberately small; all other branches remain unknown.

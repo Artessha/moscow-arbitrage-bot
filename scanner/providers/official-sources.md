@@ -45,3 +45,11 @@ Research snapshot: 2026-12-11. These are source candidates, not live adapters. N
 - Whether all displayed office rates apply to the user's banknote series and transaction size.
 
 Until these questions are tested, these institutions are source candidates only, not active automated providers.
+
+## Adapter implementation notes — 2026-12-11
+
+Two server-side adapters are implemented against live official HTML:
+- Transstroybank: exact office ID from data-office-id, USD row values, branch address, shared phone and hours. The source labels “Продать” / “Купить” describe the customer's action, so “Продать” maps to bank_buys and “Купить” maps to bank_sells. No per-office source timestamp is exposed in the directory response; use retrieval time and 5-minute TTL.
+- Norvik: exact office ID from the USD office table, explicit bank-side data-rate-type values, branch update timestamp, address, hours and availability text. data-rate-type=buy maps to bank_buys; sell maps to bank_sells. “Больше 5 000 $” is a lower bound and is not sufficient to certify a 7,000+ USD operation.
+
+Both providers emit branch-specific published quotes, not phone-confirmed quotes. Unknown commissions and unconfirmed cash status remain visible warnings and must be resolved before execution.
