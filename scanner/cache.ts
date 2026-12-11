@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import { buildRoutes, DEFAULT_SCANNER_CONFIG } from "./engine";
 import { fetchAllOfficialProviders } from "./providers";
+import { estimateBetweenDesks } from "./travel";
 import type { CashDeskRecord, NormalizedQuote, RouteCandidate, ScannerConfig } from "./types";
 
 export interface ScannerSnapshot {
@@ -120,6 +121,10 @@ export function buildSnapshotResponse(
       : DEFAULT_SCANNER_CONFIG.capitalRub,
   };
   const result = buildRoutes(snapshot.desks, snapshot.quotes, config, now);
+  const addTravelEstimate = (route: RouteCandidate) => ({
+    ...route,
+    travelEstimate: estimateBetweenDesks(route.buyDesk, route.sellDesk),
+  });
   const deskById = new Map(snapshot.desks.map(desk => [desk.id, desk]));
   const routeEligibleQuotes = snapshot.quotes.filter(quote => {
     const desk = deskById.get(quote.branchId);
@@ -149,9 +154,9 @@ export function buildSnapshotResponse(
       freshQuotes: freshQuotes.length,
       profitableRoutes: result.routes.length,
     },
-    routes: result.routes,
-    candidateRoutes: result.candidates,
-    nearMissRoutes: result.candidates.filter(route => route.netProfitRub < config.minProfitRub),
+    routes: result.routes.map(addTravelEstimate),
+    candidateRoutes: result.candidates.map(addTravelEstimate),
+    nearMissRoutes: result.candidates.filter(route => route.netProfitRub < config.minProfitRub).map(addTravelEstimate),
     desks: snapshot.desks,
     quotes: snapshot.quotes,
     rejectedQuotes: result.rejectedQuotes,
