@@ -51,6 +51,35 @@ assert.ok(valid.candidates[0].warnings.some(w => w.includes('самостоят�
 // Phone confirmation is not an eligibility gate; published rates still yield a route.
 assert.equal(valid.candidates.length, 1);
 
+// Missing published cash balance is informational, not a route eligibility gate.
+const unknownCash = buildRoutes(desks, [
+  quote('A', 'bank_sells', 82), quote('A', 'bank_buys', 81),
+  quote('B', 'bank_sells', 84), quote('B', 'bank_buys', 83),
+], config, now);
+assert.equal(unknownCash.routes.length, 1);
+assert.ok(unknownCash.candidates[0].warnings.some(w => w.includes('не публикует подтверждённый остаток')));
+
+// A known amount below the requested capital also remains visible with a warning.
+const limitedCashQuotes = [
+  quote('A', 'bank_sells', 82), quote('A', 'bank_buys', 81),
+  quote('B', 'bank_sells', 84), quote('B', 'bank_buys', 83),
+];
+limitedCashQuotes[0].availability = 'available';
+limitedCashQuotes[0].availableAmountUsd = 100;
+limitedCashQuotes[3].availability = 'available';
+limitedCashQuotes[3].availableAmountUsd = 100;
+const limitedCash = buildRoutes(desks, limitedCashQuotes, config, now);
+assert.equal(limitedCash.routes.length, 1);
+assert.ok(limitedCash.candidates[0].warnings.some(w => w.includes('остаток меньше расчётного объёма')));
+
+// An explicit "unavailable" status is still a hard stop, not merely missing data.
+const explicitlyUnavailable = [
+  quote('A', 'bank_sells', 82), quote('A', 'bank_buys', 81),
+  quote('B', 'bank_sells', 84), quote('B', 'bank_buys', 83),
+];
+explicitlyUnavailable[0].availability = 'unavailable';
+assert.equal(buildRoutes(desks, explicitlyUnavailable, config, now).candidates.length, 0);
+
 // A crossed spread is rejected instead of being presented as a possible arbitrage.
 const crossed = buildRoutes(desks, [
   quote('A', 'bank_sells', 82), quote('A', 'bank_buys', 84),
@@ -78,4 +107,4 @@ assert.ok(belowThreshold.candidates.length > 0);
 assert.ok(belowThreshold.candidates[0].netProfitRub < config.minProfitRub);
 
 fs.rmSync(outputRoot, { recursive: true, force: true });
-console.log('Scanner tests passed: direction, phone-independent eligibility, crossed-spread guard, capital-sensitive profit tiers, threshold diagnostics.');
+console.log('Scanner tests passed: direction, phone-independent eligibility, informational cash availability, crossed-spread guard, capital-sensitive profit tiers, threshold diagnostics.');

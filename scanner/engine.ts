@@ -44,8 +44,10 @@ export function buildRoutes(
     // Physical cash exchange is modeled in whole USD banknotes.
     const usdAmount = Math.floor(config.capitalRub / buyQuote.rate);
     if (usdAmount <= 0) continue;
-    if (buyQuote.availableAmountUsd !== null && buyQuote.availableAmountUsd < usdAmount) continue;
-    if (sellQuote.availableAmountUsd !== null && sellQuote.availableAmountUsd < usdAmount) continue;
+    // Only an explicit "unavailable" status blocks a leg. Missing cash-balance
+    // data (or a published amount below the requested capital) is informational:
+    // keep the route visible and clearly warn that the full volume is unverified.
+    if (buyQuote.availability === "unavailable" || sellQuote.availability === "unavailable") continue;
 
     const grossReturnRub = Math.floor(usdAmount * sellQuote.rate * 100) / 100;
     // Confirmed branch fees replace the planning allowance only when both legs
@@ -69,7 +71,14 @@ export function buildRoutes(
     const availabilityConfirmed = buyQuote.availability === "available" && sellQuote.availability === "available";
     const warnings: string[] = [];
     if (!bothPhone) warnings.push("Перед выездом исполнитель самостоятельно проверяет курс и наличие наличных по телефону.");
-    if (!availabilityConfirmed) warnings.push("Наличие нужной суммы наличных не подтверждено.");
+    if (buyQuote.availability === "unknown") warnings.push("Покупка: банк не публикует подтверждённый остаток USD; наличие уточнить по телефону.");
+    else if (buyQuote.availableAmountUsd === null) warnings.push("Покупка: наличие отмечено источником, точный объём USD не опубликован.");
+    else warnings.push(`Покупка: опубликованный остаток ${buyQuote.availableAmountUsd.toLocaleString("ru-RU")} USD.`);
+    if (sellQuote.availability === "unknown") warnings.push("Продажа: банк не публикует подтверждённый остаток USD; наличие уточнить по телефону.");
+    else if (sellQuote.availableAmountUsd === null) warnings.push("Продажа: наличие отмечено источником, точный объём USD не опубликован.");
+    else warnings.push(`Продажа: опубликованный остаток ${sellQuote.availableAmountUsd.toLocaleString("ru-RU")} USD.`);
+    if (buyQuote.availableAmountUsd !== null && buyQuote.availableAmountUsd < usdAmount) warnings.push("Покупка: опубликованный остаток меньше расчётного объёма; прибыль рассчитана на весь капитал и требует подтверждения полного объёма.");
+    if (sellQuote.availableAmountUsd !== null && sellQuote.availableAmountUsd < usdAmount) warnings.push("Продажа: опубликованный остаток меньше расчётного объёма; прибыль рассчитана на весь капитал и требует подтверждения полного объёма.");
     if (buyQuote.sourcePublishedAt === null || sellQuote.sourcePublishedAt === null) {
       warnings.push("Один или оба источника не публикуют время обновления курса; указано время получения данных.");
     }
@@ -84,8 +93,7 @@ export function buildRoutes(
       profitTier: netProfitRub < 5_000 ? "3_5" : netProfitRub < 8_000 ? "5_8" : "8_plus",
       roiPct: netProfitRub / config.capitalRub * 100,
       confidence: bothOnsite ? "onsite_confirmed" : bothPhone ? "phone_confirmed" : "indicative",
-      availability: availabilityConfirmed ? "confirmed" :
-        buyQuote.availability === "unavailable" || sellQuote.availability === "unavailable" ? "insufficient" : "unconfirmed",
+      availability: availabilityConfirmed ? "confirmed" : "unconfirmed",
       warnings,
     });
   }
