@@ -6,6 +6,7 @@ import { fetchExpobank } from "./expobank";
 import { fetchDruzhba } from "./druzhba";
 import { fetchSocium } from "./socium";
 import { fetchBbr } from "./bbr";
+import { fetchBankKazaniRegistry, fetchAkceptRegistry, fetchSdmRegistry } from "./branch-registries";
 import { fetchTransstroybank } from "./transstroybank";
 import { fetchVneshfinbank } from "./vneshfinbank";
 
@@ -24,6 +25,9 @@ export async function fetchAllOfficialProviders(): Promise<ScannerProviderResult
     { name: "Банк Дружба", run: fetchDruzhba },
     { name: "Социум-Банк", run: fetchSocium },
     { name: "ББР Банк", run: fetchBbr },
+    { name: "Банк Казани — реестр отделений", run: fetchBankKazaniRegistry },
+    { name: "Банк Акцепт — реестр отделений", run: fetchAkceptRegistry },
+    { name: "СДМ-Банк — реестр отделений", run: fetchSdmRegistry },
   ];
   const providers = await Promise.allSettled(tasks.map(task => task.run()));
   return providers.map((result, index) => {

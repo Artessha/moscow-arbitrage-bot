@@ -17,7 +17,7 @@ for (const file of ['types.ts', 'validate.ts', 'engine.ts']) {
 
 const { buildRoutes } = require(path.join(outputRoot, 'engine.js'));
 
-for (const file of ['html-utils.ts', 'russian-ca.ts', 'kamkombank.ts', 'akibank.ts', 'expobank.ts', 'druzhba.ts', 'socium.ts', 'bbr.ts']) {
+for (const file of ['html-utils.ts', 'russian-ca.ts', 'kamkombank.ts', 'akibank.ts', 'expobank.ts', 'druzhba.ts', 'socium.ts', 'bbr.ts', 'branch-registries.ts']) {
   const source = fs.readFileSync(path.join(sourceRoot, 'providers', file), 'utf8');
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
@@ -30,6 +30,7 @@ const { parseExpobankHtml } = require(path.join(outputRoot, 'providers', 'expoba
 const { parseDruzhbaHtml } = require(path.join(outputRoot, 'providers', 'druzhba.js'));
 const { parseSociumHtml } = require(path.join(outputRoot, 'providers', 'socium.js'));
 const { parseBbrData } = require(path.join(outputRoot, 'providers', 'bbr.js'));
+const { parseBankBranchRegistry } = require(path.join(outputRoot, 'providers', 'branch-registries.js'));
 const now = Date.now();
 const timestamp = new Date(now).toISOString();
 const desks = [
@@ -230,7 +231,7 @@ assert.match(socium.desks[0].openingHours, /09:30–17:45/);
 // BBR Bank: the official API provides a separate cash USD query per Moscow officeId.
 const bbr = parseBbrData(
   [
-    { id: 2, name: 'Дополнительный офис «Покровка»', address: 'г. Москва, Покровский бульвар, д. 4/17с1' },
+    { id: 2, name: 'Дополнительный офис «Покровка»', address: 'г. Москва, Покровский бульвар, д. 4/17с1', latitude: 55.757972, longitude: 37.645905, servicingForIndividuals: [{ startDayOfWeek: 'MONDAY', endDayOfWeek: 'FRIDAY', startTime: '1970-01-01 09:00:00', endTime: '1970-01-01 18:00:00' }], contacts: [{ name: 'телефон', phoneNumber: '+74953639162' }] },
     { id: 5, name: 'Центральный офис', address: 'г. Москва, пер. 1-й Николощеповский, д. 6с1' },
     { id: 37, name: 'Дополнительный офис «Нахимовский проспект»', address: 'г. Москва, ул. Одесская, д. 2' },
   ],
@@ -245,6 +246,27 @@ assert.equal(bbr.quotes.find(q => q.branchId === 'bbr-2').sourcePublishedAt, new
 assert.equal(bbr.quotes[0].availability, 'unknown');
 assert.equal(bbr.quotes.every(q => q.branchSpecific), true);
 assert.equal(bbr.desks.find(d => d.id === 'bbr-37').zone, 'ttk_to_mkad');
+assert.equal(bbr.desks.find(d => d.id === 'bbr-2').phone, '+74953639162');
+assert.equal(bbr.desks.find(d => d.id === 'bbr-2').openingHours, 'Пн–Пт 09:00–18:00');
+assert.equal(bbr.desks.find(d => d.id === 'bbr-2').latitude, 55.757972);
+
+
+// Official Bank of Russia branch registry feeds enrich directories without inventing rates.
+const kazaniRegistry = parseBankBranchRegistry('bankKazani', `
+<table><tr><td>708/0/47</td><td>Большая Дмитровка</td><td>Доп офис</td><td>125009, ГОРОД МОСКВА, УЛ. БОЛЬШАЯ ДМИТРОВКА, Д.16, КОРПУС 1</td><td>13.07.2026</td></tr>
+<tr><td>708/0/43</td><td>Мичуринский</td><td>Доп офис</td><td>119192, Г. МОСКВА, МИЧУРИНСКИЙ ПРОСПЕКТ, Д. 34</td><td>13.01.2025</td></tr></table>`, kamRetrievedAt);
+assert.equal(kazaniRegistry.desks.length, 2);
+assert.equal(kazaniRegistry.desks.find(d => d.branchName === 'Большая Дмитровка').zone, 'inside_ttk');
+assert.equal(kazaniRegistry.desks.find(d => d.branchName === 'Мичуринский').zone, 'ttk_to_mkad');
+assert.equal(kazaniRegistry.quotes.length, 0);
+const akceptRegistry = parseBankBranchRegistry('akcept', '<tr><td>2</td><td>Московский</td><td>Филиал</td><td>115184, ГОРОД МОСКВА, УЛИЦА ПЯТНИЦКАЯ, ДОМ 76</td><td>22.09.2009</td></tr>', kamRetrievedAt);
+assert.equal(akceptRegistry.desks.length, 1);
+assert.equal(akceptRegistry.desks[0].zone, 'inside_ttk');
+assert.equal(akceptRegistry.quotes.length, 0);
+const sdmRegistry = parseBankBranchRegistry('sdm', '<tr><td>1637/0/107</td><td>Китай-город</td><td>Доп офис</td><td>101000, Г. МОСКВА, ЛУБЯНСКИЙ ПР., Д. 19</td><td>29.07.2020</td></tr>', kamRetrievedAt);
+assert.equal(sdmRegistry.desks.length, 1);
+assert.equal(sdmRegistry.desks[0].zone, 'inside_ttk');
+assert.equal(sdmRegistry.quotes.length, 0);
 
 fs.rmSync(outputRoot, { recursive: true, force: true });
-console.log('Scanner tests passed: direction, phone-independent eligibility, informational cash availability, crossed-spread guard, capital-sensitive profit tiers, threshold diagnostics, same-bank route exclusion, banknote commission warnings, KAMKOMBANK API parsing, AKIBANK official Moscow parsing, Expobank branch tables, Bank Druzhba Moscow branch tabs, Socium Bank Moscow office, BBR Bank per-office GraphQL quotes, and rate directions.');
+console.log('Scanner tests passed: direction, phone-independent eligibility, informational cash availability, crossed-spread guard, capital-sensitive profit tiers, threshold diagnostics, same-bank route exclusion, banknote commission warnings, KAMKOMBANK API parsing, AKIBANK official Moscow parsing, Expobank branch tables, Bank Druzhba Moscow branch tabs, Socium Bank Moscow office, BBR Bank per-office GraphQL quotes, Bank of Russia branch registries for Kazani/Akcept/SDM, and rate directions.');

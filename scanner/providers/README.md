@@ -13,7 +13,7 @@ Implemented live official-site adapters:
 
 All adapters map rate directions explicitly, preserve source-published time and retrieval time separately, keep availability unconfirmed unless the exact required amount is established, keep fees unknown unless explicitly stated, report parse failures and expire quotes after five minutes.
 
-GET /api/scanner/scan runs all nine adapters on demand and returns current raw quotes, branch coverage, validation rejections and route candidates. It is not a background scheduler and does not persist snapshots.
+GET /api/scanner/scan runs nine quote adapters plus three official branch-registry feeds on demand and returns current raw quotes, branch coverage, validation rejections and route candidates. It is not a background scheduler and does not persist snapshots.
 
 ## Rate direction rules
 
@@ -26,3 +26,5 @@ Do not enable a discovered branch for route generation until its zone has been m
 ## Russian Trusted CA
 
 AKIBANK, Expobank and some other Russian bank sites use the official Russian Trusted CA chain. The scanner adds the official Russian Trusted Root CA and Russian Trusted Sub CA to the standard Mozilla roots for these requests only; TLS certificate verification remains enabled. Certificates are from the Gosuslugi portal and their SHA-256 fingerprints are recorded in `russian-ca.ts`. Never disable TLS verification.
+
+- Bank Kazani, Bank Akcept and SDM Bank branch directories are refreshed from the Bank of Russia official branch registry. These desks are directory-only until a live official cash USD rate source is available; no aggregator quotes are substituted.

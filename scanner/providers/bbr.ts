@@ -9,7 +9,7 @@ const PROVIDER = "ББР Банк";
 const trustedAgent = new Agent({ ca: [...rootCertificates, RUSSIAN_TRUSTED_ROOT_CA, RUSSIAN_TRUSTED_SUB_CA], keepAlive: true });
 
 const OFFICES_QUERY = `query getOfficesWithRates($citySlug: String!) {
-  officesWithRates(citySlug: $citySlug) { id name shortName address }
+  officesWithRates(citySlug: $citySlug) { id name shortName address latitude longitude enabled servicingForIndividuals { startDayOfWeek endDayOfWeek startTime endTime } contacts { name phoneNumber } }
 }`;
 const RATES_QUERY = `query getRates($rateType: RateTypeEnum, $citySlug: String, $officeId: Int) {
   rates(noPagination: true, rateType: $rateType, citySlug: $citySlug, officeId: $officeId) {
@@ -17,7 +17,7 @@ const RATES_QUERY = `query getRates($rateType: RateTypeEnum, $citySlug: String, 
   }
 }`;
 
-type BbrOffice = { id: number; name: string; shortName?: string | null; address: string };
+type BbrOffice = { id: number; name: string; shortName?: string | null; address: string; latitude?: number | null; longitude?: number | null; enabled?: boolean; servicingForIndividuals?: { startDayOfWeek: string; endDayOfWeek?: string | null; startTime: string; endTime: string }[]; contacts?: { name?: string | null; phoneNumber: string }[] };
 type BbrRate = { id: number; rateType: string; fromCurrency?: { code?: string }; toCurrency?: { code?: string }; buyRate: number; sellRate: number; lot?: number };
 type GraphqlEnvelope<T> = { data?: T; errors?: { message?: string }[] };
 
@@ -56,6 +56,22 @@ function postGraphql<T>(query: string, variables: Record<string, string | number
   });
 }
 
+function formatBbrHours(office: BbrOffice): string | null {
+  const dayNames: Record<string, string> = { MONDAY: "Пн", TUESDAY: "Вт", WEDNESDAY: "Ср", THURSDAY: "Чт", FRIDAY: "Пт", SATURDAY: "Сб", SUNDAY: "Вс" };
+  const entries = office.servicingForIndividuals ?? [];
+  if (!entries.length) return null;
+  const unique = new Set<string>();
+  for (const entry of entries) {
+    const start = entry.startTime.match(/(\d{2}:\d{2})/)?.[1];
+    const end = entry.endTime.match(/(\d{2}:\d{2})/)?.[1];
+    if (!start || !end) continue;
+    const first = dayNames[entry.startDayOfWeek] ?? entry.startDayOfWeek;
+    const last = entry.endDayOfWeek ? dayNames[entry.endDayOfWeek] ?? entry.endDayOfWeek : first;
+    unique.add(`${first}${last !== first ? "–" + last : ""} ${start}–${end}`);
+  }
+  return unique.size ? [...unique].join("; ") : null;
+}
+
 function parseBbrTimestamp(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})(?::(\d{2}))?$/);
@@ -89,9 +105,11 @@ export function parseBbrData(
       branchName: office.name,
       address: office.address,
       zone: knownZones[office.id],
-      phone: null,
-      openingHours: null,
-      active: true,
+      phone: office.contacts?.find(contact => contact.phoneNumber)?.phoneNumber ?? null,
+      openingHours: formatBbrHours(office),
+      latitude: typeof office.latitude === "number" ? office.latitude : null,
+      longitude: typeof office.longitude === "number" ? office.longitude : null,
+      active: office.enabled !== false,
     };
     desks.push(desk);
 
