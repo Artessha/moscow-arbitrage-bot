@@ -4,6 +4,7 @@ Implemented live official-site adapters:
 - Transstroybank Moscow office directory: exact office ID, branch name/address, USD buy/sell rates, phone and published hours where present. The directory does not expose a reliable per-office quote timestamp, so quotes use retrieval time and a 5-minute TTL.
 - Vneshfinbank official branch rates table: three Moscow desks with office-specific USD buy/sell values, addresses, branch phone and hours. No per-branch publication timestamp or cash quantity is exposed; quotes use retrieval time and a 5-minute TTL.
 - AKIBANK official Moscow rate block + official Moscow branch page: one published Moscow cash office, bank-perspective buy/sell directions, cash-desk schedule and phone.
+- Socium Bank official USD table + official contacts page: one Moscow cash office at Leningradsky Prospekt 80, building 16; exchange hours and branch phone verified on the official contacts page. Cash quantity and fee are not published.
 - Bank Druzhba official Moscow exchange page: separate USD tables in the Vorontsovsky and Nikolsky office tabs, matched to official branch contacts. Published rates are indicative and may change intraday.
 - Expobank official exchange page: separate USD rate tables keyed by `filial_id` and matching Moscow branch cards; page warns that the displayed rate is informational and cash-note commission may apply.
 - KAMKOMBANK official reservation API: per-office USD buy/sell rates by address_id for Moscow branches; official office API supplies addresses, coordinates and weekly opening schedules. Cash balance and publication timestamp are not exposed.
@@ -11,7 +12,7 @@ Implemented live official-site adapters:
 
 All adapters map rate directions explicitly, preserve source-published time and retrieval time separately, keep availability unconfirmed unless the exact required amount is established, keep fees unknown unless explicitly stated, report parse failures and expire quotes after five minutes.
 
-GET /api/scanner/scan runs all seven adapters on demand and returns current raw quotes, branch coverage, validation rejections and route candidates. It is not a background scheduler and does not persist snapshots.
+GET /api/scanner/scan runs all eight adapters on demand and returns current raw quotes, branch coverage, validation rejections and route candidates. It is not a background scheduler and does not persist snapshots.
 
 ## Rate direction rules
 
