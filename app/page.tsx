@@ -10,6 +10,7 @@ const money = (n:number) => new Intl.NumberFormat("ru-RU",{maximumFractionDigits
 export default function Home() {
   const [tab,setTab] = useState("deals");
   const [capital,setCapital] = useState(600000);
+  const [scanCapital,setScanCapital] = useState(600000);
   const [editing,setEditing] = useState(false);
   const [deals,setDeals] = useState<Deal[]>([]);
   const [desks,setDesks] = useState<Desk[]>([]);
@@ -37,7 +38,7 @@ export default function Home() {
     if (scanning) return;
     setScanning(true);
     try {
-      const r = await fetch("/api/scanner/scan?capital="+encodeURIComponent(String(capital)),{cache:"no-store"});
+      const r = await fetch("/api/scanner/scan?capital="+encodeURIComponent(String(scanCapital)),{cache:"no-store"});
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Ошибка сканирования");
       setCoverage(j.coverage || null);
@@ -54,7 +55,7 @@ export default function Home() {
     load(); scanLive();
     const t=setInterval(()=>{load();scanLive();},300000);
     return ()=>clearInterval(t);
-  },[]);
+  },[scanCapital]);
 
   const filtered = useMemo(()=>deals.filter(d => zone==="all" || [d.buyDesk,d.sellDesk].every(x => (x as any).zone===zone)),[deals,zone]);
   const liveFiltered = useMemo(()=>liveRoutes.filter(d => zone==="all" || [d.buyDesk,d.sellDesk].every(x => x.zone===zone)),[liveRoutes,zone]);
@@ -64,7 +65,7 @@ export default function Home() {
   return <main className="shell">
     <header><div><div className="eyebrow">MOSCOW · CASH USD/RUB</div><h1>Arbitrage <span>Radar</span></h1></div><div className="live"><i/> СКАНЕР</div></header>
     <section className="capital"><div><small>РАБОЧИЙ КАПИТАЛ</small><strong>{money(capital)}</strong></div><button onClick={()=>setEditing(!editing)}>Изменить</button></section>
-    {editing && <section className="edit"><label htmlFor="capital">Капитал, ₽</label><input id="capital" type="number" min="1" value={capital} onChange={e=>setCapital(Math.max(1,Number(e.target.value)||1))}/><button onClick={()=>setEditing(false)}>Сохранить</button></section>}
+    {editing && <section className="edit"><label htmlFor="capital">Капитал, ₽</label><input id="capital" type="number" min="1" value={capital} onChange={e=>setCapital(Math.max(1,Number(e.target.value)||1))}/><button onClick={()=>{setScanCapital(capital);setEditing(false);}}>Сохранить</button></section>}
     <div className="status"><span className="dot"/> {status} <button onClick={load}>Обновить базу</button></div>
     <nav>{nav.map(([id,label])=><button key={id} className={tab===id?"active":""} onClick={()=>setTab(id)}>{label}</button>)}</nav>
 
@@ -74,7 +75,8 @@ export default function Home() {
         {coverage ? <div className="coverage-grid">
           <div><strong>{coverage.cashDesksDiscovered}</strong><small>касс найдено</small></div>
           <div><strong>{coverage.cashDesksInsideTtkReviewed}</strong><small>внутри ТТК</small></div>
-          <div><strong>{coverage.branchSpecificQuotes}</strong><small>котировок</small></div>\n          <div><strong>{coverage.routeEligibleQuotes}</strong><small>котировок в зоне</small></div>
+          <div><strong>{coverage.branchSpecificQuotes}</strong><small>котировок</small></div>
+          <div><strong>{coverage.routeEligibleQuotes}</strong><small>котировок в зоне</small></div>
           <div><strong>{coverage.profitableRoutes}</strong><small>доходных связок</small></div>
         </div> : <p className="scanner-muted">Ожидаем первый ответ официальных источников.</p>}
         <div className="provider-list">{providers.map((p,i)=><div key={p.provider+i}><b>{p.provider}</b><span>{p.desks} касс · {p.quotes} котировок</span>{(p.errors||[]).map((e:any,j:number)=><small className="provider-error" key={j}>{e.message}</small>)}</div>)}</div>
