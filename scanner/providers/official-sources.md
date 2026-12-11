@@ -84,4 +84,13 @@ Three server-side adapters are active: Transstroybank, Norvik Bank and Vneshfinb
 
 ## Проверка TLS
 
-Официальные Russian Trusted Root CA и Russian Trusted Sub CA получены с `https://gu-st.ru/content/lending/russian_trusted_root_ca_pem.crt` и `https://gu-st.ru/content/lending/russian_trusted_sub_ca_pem.crt`. Проверены subject/issuer, срок действия и SHA-256 fingerprints; см. `russian-ca.ts`. Проверка TLS не отключается.
+Официальные Russian Trusted Root CA и Russian Trusted Sub CA получены с `https://gu-st.ru/content/lending/russian_trusted_root_ca_pem.crt` и `https://gu-st.ru/content/lending/russian_trusted_sub_ca_pem.crt`. Проверены subject/issuer, срок действия и SHA-256 fingerprints; см. `russian-ca.ts`. Текущий intermediate истекает 06.03.2027 и должен быть обновлён до этой даты. Проверка TLS не отключается.
+
+
+## Банк Дружба — подключён
+
+- Московские курсы по офисам: https://bankd.ru/chastnym-litsam/obmen-valyuty/?city=2140&spb=N
+- Официальные контакты Москвы: https://bankd.ru/contacts/?city=2140
+- Вкладка «Воронцовский» содержит отдельную USD-таблицу для кассы на Воронцовской, 4, стр. 1; вкладка «Никольский» — отдельную таблицу для Никольской, 19–21/1.
+- В обеих таблицах «Покупка» = банк покупает USD (`bank_buys`), «Продажа» = банк продаёт USD (`bank_sells`).
+- Банк прямо указывает, что курс справочный и может меняться в течение дня; точный курс и наличие подтверждать по телефону.

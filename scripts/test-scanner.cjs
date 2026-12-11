@@ -17,7 +17,7 @@ for (const file of ['types.ts', 'validate.ts', 'engine.ts']) {
 
 const { buildRoutes } = require(path.join(outputRoot, 'engine.js'));
 
-for (const file of ['html-utils.ts', 'russian-ca.ts', 'kamkombank.ts', 'akibank.ts', 'expobank.ts']) {
+for (const file of ['html-utils.ts', 'russian-ca.ts', 'kamkombank.ts', 'akibank.ts', 'expobank.ts', 'druzhba.ts']) {
   const source = fs.readFileSync(path.join(sourceRoot, 'providers', file), 'utf8');
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
@@ -27,6 +27,7 @@ for (const file of ['html-utils.ts', 'russian-ca.ts', 'kamkombank.ts', 'akibank.
 const { parseKamkombankData } = require(path.join(outputRoot, 'providers', 'kamkombank.js'));
 const { parseAkibankHtml } = require(path.join(outputRoot, 'providers', 'akibank.js'));
 const { parseExpobankHtml } = require(path.join(outputRoot, 'providers', 'expobank.js'));
+const { parseDruzhbaHtml } = require(path.join(outputRoot, 'providers', 'druzhba.js'));
 const now = Date.now();
 const timestamp = new Date(now).toISOString();
 const desks = [
@@ -191,5 +192,23 @@ assert.equal(expo.quotes.find(q => q.branchId === 'expobank-1001197' && q.operat
 assert.equal(expo.desks.find(d => d.id === 'expobank-1001198').zone, 'inside_ttk');
 assert.equal(expo.desks.find(d => d.id === 'expobank-1001198').address, '125047, г. Москва, ул. 1-я Тверская-Ямская д. 28');
 
+
+// Bank Druzhba publishes separate USD tables in two Moscow office tabs.
+const druzhba = parseDruzhbaHtml(`
+<div class="nav"><a data-id="1">Воронцовский</a><a data-id="2">Никольский</a></div>
+<div class="tab" data-id="1"><p>Понедельник-четверг: с 09:30 до 17:30</p><p>Курс актуален на 11.12.2026</p><table>
+<tr><td class="body__currency"><span>CNY</span><span>156</span></td><td><span class="body__price">12.30</span></td><td><span class="body__price">0.00</span></td></tr>
+<tr><td class="body__currency"><span>EUR</span><span>978</span></td><td><span class="body__price">91.00</span></td><td><span class="body__price">94.20</span></td></tr>
+<tr><td class="body__currency"><span>USD</span><span>840</span></td><td><span class="body__price">83.00</span></td><td><span class="body__price">86.00</span></td></tr></table></div>
+<div class="tab tab--hidden" data-id="2"><p>Ежедневно с 10:00 до 21:00</p><p>Курс актуален на 11.12.2026</p><table>
+<tr><td class="body__currency"><span>CNY</span><span>156</span></td><td><span class="body__price">12.00</span></td><td><span class="body__price">13.00</span></td></tr>
+<tr><td class="body__currency"><span>USD</span><span>840</span></td><td><span class="body__price">82.90</span></td><td><span class="body__price">85.90</span></td></tr></table></div>
+`, 'Московский филиал 109044, г. Москва, ул. Воронцовская, д. 4, стр. 1 тел.: 8 (495) 419-28-13 Дополнительный офис Никольский 109012, г. Москва, ул. Никольская, д. 19-21/1 тел.: 8 (495) 646-72-13', kamRetrievedAt);
+assert.equal(druzhba.desks.length, 2);
+assert.equal(druzhba.quotes.find(q => q.branchId === 'druzhba-vorontsovsky' && q.operation === 'bank_buys').rate, 83);
+assert.equal(druzhba.quotes.find(q => q.branchId === 'druzhba-vorontsovsky' && q.operation === 'bank_sells').rate, 86);
+assert.equal(druzhba.quotes.find(q => q.branchId === 'druzhba-nikolsky' && q.operation === 'bank_buys').rate, 82.9);
+assert.equal(druzhba.desks.find(d => d.id === 'druzhba-nikolsky').phone, '+7 (495) 646-72-13');
+
 fs.rmSync(outputRoot, { recursive: true, force: true });
-console.log('Scanner tests passed: direction, phone-independent eligibility, informational cash availability, crossed-spread guard, capital-sensitive profit tiers, threshold diagnostics, same-bank route exclusion, banknote commission warnings, KAMKOMBANK API parsing, AKIBANK official Moscow parsing, Expobank branch tables, and rate directions.');
+console.log('Scanner tests passed: direction, phone-independent eligibility, informational cash availability, crossed-spread guard, capital-sensitive profit tiers, threshold diagnostics, same-bank route exclusion, banknote commission warnings, KAMKOMBANK API parsing, AKIBANK official Moscow parsing, Expobank branch tables, Bank Druzhba Moscow branch tabs, and rate directions.');
